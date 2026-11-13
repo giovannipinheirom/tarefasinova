@@ -2,8 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // App interno e 100% autenticado: todas as páginas são dinâmicas (dependem da sessão).
   turbopack: {
     rules: {
       "*.css": {

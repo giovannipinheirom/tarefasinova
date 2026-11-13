@@ -1,0 +1,47 @@
+import { MenuLateral } from "@/components/menu-lateral";
+import { exigirUsuario } from "@/lib/sessao";
+import { sair } from "@/app/login/actions";
+
+export default async function AppLayout({ children }: LayoutProps<"/">) {
+  const u = await exigirUsuario();
+
+  if (!u.ativo) {
+    return (
+      <main className="flex min-h-screen items-center justify-center px-4">
+        <div className="max-w-md rounded-xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900">
+          <p className="font-semibold">Acesso aguardando liberação</p>
+          <p className="mt-2">
+            Olá, {u.nome}. Sua conta foi criada, mas um administrador precisa liberar o acesso em Equipe.
+          </p>
+          <form action={sair} className="mt-4">
+            <button className="text-amber-800 underline">Sair</button>
+          </form>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <div className="flex min-h-screen flex-col md:flex-row">
+      <aside className="border-b border-slate-200 bg-white md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-b-0 md:border-r">
+        <div className="flex items-center justify-between gap-2 px-4 py-4 md:block">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">R</div>
+            <span className="text-sm font-semibold">Rotina do Escritório</span>
+          </div>
+        </div>
+        <div className="px-3 pb-3 md:pb-0">
+          <MenuLateral />
+        </div>
+        <div className="hidden border-t border-slate-100 px-4 py-3 text-xs text-slate-500 md:absolute md:bottom-0 md:block md:w-56">
+          <p className="truncate font-medium text-slate-700">{u.nome}</p>
+          <p className="truncate">{u.admin ? "Administrador" : "Equipe"}</p>
+          <form action={sair}>
+            <button className="mt-1 text-indigo-600 hover:underline">Sair</button>
+          </form>
+        </div>
+      </aside>
+      <main className="min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>
+    </div>
+  );
+}

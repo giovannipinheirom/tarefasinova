@@ -1,0 +1,265 @@
+[
+ {
+  "metodo": "GET",
+  "caminho": "/usuarios/perfil",
+  "params": [],
+  "formato": {
+   "id": "number",
+   "nome": "string",
+   "apelido": "string",
+   "supervisor": "string",
+   "nascimento": "string",
+   "cargo": "string",
+   "cargoInicioHorarioExpediente": "string",
+   "cargoFimHorarioExpediente": "string",
+   "cargoPodeAcessarNoSabado": "boolean",
+   "cargoPodeAcessarNoDomingo": "boolean",
+   "email": "string",
+   "emailLogin": "string",
+   "telefone": "string",
+   "documentoTipo": "string",
+   "documento": "string",
+   "empresaNome": "null",
+   "empresaObjetivo": "null",
+   "userIntercomId": "string",
+   "userIntercomHash": "string",
+   "precisaAtualizarEmail": "boolean",
+   "precisaAtualizarCadastro": "boolean",
+   "emailPrincipalVerificado": "boolean",
+   "adm": "boolean",
+   "visibilidades": [
+    "string",
+    "(2 itens)"
+   ],
+   "times": [
+    "vazio"
+   ],
+   "fotoUrl": "string"
+  }
+ },
+ {
+  "metodo": "GET",
+  "caminho": "/auditorias/acesso-suporte",
+  "params": [],
+  "formato": {
+   "id": "number",
+   "acesso": "string",
+   "expiraEm": "string"
+  }
+ },
+ {
+  "metodo": "GET",
+  "caminho": "/aniversariantes/usuarios/hoje",
+  "params": [
+   "page",
+   "limit"
+  ],
+  "formato": {
+   "content": [
+    "vazio"
+   ],
+   "pageable": {
+    "pageNumber": "number",
+    "pageSize": "number",
+    "sort": {
+     "sorted": "boolean",
+     "unsorted": "boolean",
+     "empty": "boolean"
+    },
+    "offset": "number",
+    "unpaged": "boolean",
+    "paged": "boolean"
+   },
+   "totalPages": "number",
+   "totalElements": "number",
+   "last": "boolean",
+   "numberOfElements": "number",
+   "first": "boolean",
+   "size": "number",
+   "number": "number",
+   "sort": {
+    "sorted": "boolean",
+    "unsorted": "boolean",
+    "empty": "boolean"
+   },
+   "empty": "boolean"
+  }
+ },
+ {
+  "metodo": "DELETE",
+  "caminho": "/arquivos/expirados",
+  "params": [],
+  "formato": "(não JSON 0b)"
+ },
+ {
+  "metodo": "GET",
+  "caminho": "/aniversariantes/clientes/hoje",
+  "params": [
+   "page",
+   "limit"
+  ],
+  "formato": {
+   "content": [
+    "vazio"
+   ],
+   "pageable": {
+    "pageNumber": "number",
+    "pageSize": "number",
+    "sort": {
+     "sorted": "boolean",
+     "unsorted": "boolean",
+     "empty": "boolean"
+    },
+    "offset": "number",
+    "unpaged": "boolean",
+    "paged": "boolean"
+   },
+   "totalPages": "number",
+   "totalElements": "number",
+   "last": "boolean",
+   "numberOfElements": "number",
+   "first": "boolean",
+   "size": "number",
+   "number": "number",
+   "sort": {
+    "sorted": "boolean",
+    "unsorted": "boolean",
+    "empty": "boolean"
+   },
+   "empty": "boolean"
+  }
+ },
+ {
+  "metodo": "GET",
+  "caminho": "/notificacoes/quantidade",
+  "params": [],
+  "formato": {
+   "quantidadeTotal": "number",
+   "quantidadePorEmails": "number",
+   "quantidadePorTarefas": "number",
+   "quantidadePorVisao": "number"
+  }
+ },
+ {
+  "metodo": "GET",
+  "caminho": "/sistemas/gclick",
+  "params": [],
+  "formato": [
+   {
+    "id": "number",
+    "nome": "string",
+    "tipo": "string",
+    "usuario": "null",
+    "senha": "null",
+    "cid": "null",
+    "pid": "null",
+    "tags": "null",
+    "url": "null",
+    "token": "null",
+    "categoria": "null",
+    "empresaId": "number",
+    "empresaNome": "string",
+    "data": "null",
+    "exibirNomeUsuario": "boolean",
+    "consolidarMensagem": "boolean",
+    "tokenCadastrado": "null",
+    "senhaCadastrada": "null"
+   },
+   "(4 itens)"
+  ]
+ },
+ {
+  "metodo": "GET",
+  "caminho": "/aniversariantes/clientes",
+  "params": [
+   "page",
+   "limit"
+  ],
+  "formato": {
+   "content": [
+    "vazio"
+   ],
+   "pageable": {
+    "pageNumber": "number",
+    "pageSize": "number",
+    "sort": {
+     "unsorted": "boolean",
+     "sorted": "boolean",
+     "empty": "boolean"
+    },
+    "offset": "number",
+    "unpaged": "boolean",
+    "paged": "boolean"
+   },
+   "totalPages": "number",
+   "totalElements": "number",
+   "last": "boolean",
+   "numberOfElements": "number",
+   "size": "number",
+   "number": "number",
+   "sort": {
+    "unsorted": "boolean",
+    "sorted": "boolean",
+    "empty": "boolean"
+   },
+   "first": "boolean",
+   "empty": "boolean"
+  }
+ },
+ {
+  "metodo": "GET",
+  "caminho": "/arquivos/relatorios-disponiveis",
+  "params": [],
+  "formato": [
+   "vazio"
+  ]
+ },
+ {
+  "metodo": "GET",
+  "caminho": "/aniversariantes/usuarios",
+  "params": [
+   "page",
+   "limit"
+  ],
+  "formato": {
+   "content": [
+    {
+     "id": "string",
+     "clienteId": "null",
+     "usuarioId": "number",
+     "nome": "string",
+     "apelido": "string",
+     "nascimento": "string",
+     "tipo": "string",
+     "imagemUrl": "null"
+    },
+    "(1 itens)"
+   ],
+   "pageable": {
+    "pageNumber": "number",
+    "pageSize": "number",
+    "sort": {
+     "sorted": "boolean",
+     "unsorted": "boolean",
+     "empty": "boolean"
+    },
+    "offset": "number",
+    "unpaged": "boolean",
+    "paged": "boolean"
+   },
+   "totalPages": "number",
+   "totalElements": "number",
+   "last": "boolean",
+   "numberOfElements": "number",
+   "first": "boolean",
+   "size": "number",
+   "number": "number",
+   "sort": {
+    "sorted": "boolean",
+    "unsorted": "boolean",
+    "empty": "boolean"
+   },
+   "empty": "boolean"
+  }
+ }
+]
