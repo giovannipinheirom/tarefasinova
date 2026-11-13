@@ -4,6 +4,7 @@ import { exigirUsuario } from "@/lib/sessao";
 import { Aviso, Botao, Cabecalho, Celula, LinkBotao, Selo, Tabela, Vazio } from "@/components/ui";
 import { FREQUENCIAS, REGIMES } from "@/lib/dominio";
 import { um } from "@/lib/formato";
+import { departamentoAtivo, idsDepartamento } from "@/lib/departamento";
 import { aplicarRegras } from "./actions";
 
 export const metadata = { title: "Obrigações" };
@@ -17,19 +18,23 @@ function regraVencimento(o: { dia_vencimento: number; tipo_dia: string; meses_ap
 export default async function ObrigacoesPage({ searchParams }: PageProps<"/obrigacoes">) {
   const sp = await searchParams;
   const eu = await exigirUsuario();
+  const dep = await departamentoAtivo();
   const supabase = await createClient();
-  const { data: obrigacoes } = await supabase
+  const filtroDepto = idsDepartamento(dep);
+  let consulta = supabase
     .from("obrigacoes")
     .select(
       "id, nome, sigla, frequencia, dia_vencimento, tipo_dia, meses_apos_competencia, ajuste_dia_nao_util, regimes, ativa, departamentos(nome), cliente_obrigacoes(count)",
     )
     .order("ativa", { ascending: false })
     .order("nome");
+  if (filtroDepto) consulta = consulta.in("departamento_id", filtroDepto);
+  const { data: obrigacoes } = await consulta;
 
   return (
     <>
       <Cabecalho
-        titulo="Obrigações"
+        titulo={dep.nome ? `Obrigações — ${dep.nome}` : "Obrigações"}
         subtitulo="Modelos que geram as tarefas de cada cliente todo mês"
         acoes={
           eu.admin && (

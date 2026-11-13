@@ -5,6 +5,7 @@ import { Cabecalho, Cartao, Celula, Tabela, Vazio } from "@/components/ui";
 import { SeloSituacao } from "@/components/selo-situacao";
 import { situacaoDe } from "@/lib/dominio";
 import { data, hojeISO, somarDias, um } from "@/lib/formato";
+import { departamentoAtivo } from "@/lib/departamento";
 
 export const metadata = { title: "Painel" };
 
@@ -14,7 +15,12 @@ export default async function PainelPage() {
   const em7 = somarDias(hoje, 7);
   const supabase = await createClient();
 
-  const base = () => supabase.from("tarefas").select("id", { count: "exact", head: true });
+  const dep = await departamentoAtivo();
+  const filtroDepto = dep.todos ? null : dep.ids.length ? dep.ids : ["00000000-0000-0000-0000-000000000000"];
+  const base = () => {
+    const q = supabase.from("tarefas").select("id", { count: "exact", head: true });
+    return filtroDepto ? q.in("departamento_id", filtroDepto) : q;
+  };
   type Consulta = ReturnType<typeof base>;
   const contar = (filtro: (q: Consulta) => Consulta) => filtro(base());
 

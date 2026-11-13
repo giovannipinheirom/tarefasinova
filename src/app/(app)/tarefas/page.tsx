@@ -6,6 +6,7 @@ import { SeloSituacao } from "@/components/selo-situacao";
 import { situacaoDe } from "@/lib/dominio";
 import { competencia, data, hojeISO, somarDias, um } from "@/lib/formato";
 import { gerarTarefas } from "./actions";
+import { departamentoAtivo, idsDepartamento } from "@/lib/departamento";
 
 export const metadata = { title: "Tarefas" };
 
@@ -32,8 +33,8 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
   const eu = await exigirUsuario();
   const hoje = hojeISO();
   const situacao = p(sp, "situacao") || "pendentes";
-  const depto = p(sp, "depto");
-  const resp = p(sp, "resp") || (eu.admin ? "" : eu.id);
+  const dep = await departamentoAtivo();
+  const resp = p(sp, "resp");
   const comp = p(sp, "comp");
   const cliente = p(sp, "cliente");
   const busca = p(sp, "q");
@@ -74,7 +75,8 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
       q = q.eq("estado", situacao);
       break;
   }
-  if (depto) q = q.eq("departamento_id", depto);
+  const filtroDepto = idsDepartamento(dep);
+  if (filtroDepto) q = q.in("departamento_id", filtroDepto);
   if (resp === "sem") q = q.is("responsavel_id", null);
   else if (resp) q = q.eq("responsavel_id", resp);
   if (comp) q = q.eq("competencia", `${comp}-01`);
@@ -82,9 +84,8 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
   if (venc) q = q.eq("data_vencimento", venc);
   if (busca) q = q.ilike("assunto", `%${busca.replace(/[%,()]/g, " ")}%`);
 
-  const [{ data: tarefas, error }, { data: deptos }, { data: usuarios }] = await Promise.all([
+  const [{ data: tarefas, error }, { data: usuarios }] = await Promise.all([
     q,
-    supabase.from("departamentos").select("id, nome").eq("ativo", true).order("nome"),
     supabase.from("usuarios").select("id, nome").eq("ativo", true).order("nome"),
   ]);
 
@@ -97,7 +98,7 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
   return (
     <>
       <Cabecalho
-        titulo="Tarefas"
+        titulo={dep.nome ? `Tarefas — ${dep.nome}` : "Tarefas"}
         subtitulo={`${tarefas?.length ?? 0} tarefa(s)${tarefas?.length === 500 ? " (mostrando as 500 primeiras)" : ""}`}
         acoes={<LinkBotao href="/tarefas/nova" variante="secundario">Nova solicitação</LinkBotao>}
       />
@@ -117,15 +118,8 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
         </div>
       )}
 
-      <form className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_0.8fr_1.2fr_auto] lg:items-end">
+      <form className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_0.8fr_1.2fr_auto] lg:items-end">
         <Selecao rotulo="Situação" name="situacao" opcoes={FILTRO_SITUACAO} defaultValue={situacao} />
-        <Selecao
-          rotulo="Departamento"
-          name="depto"
-          vazio="Todos"
-          defaultValue={depto}
-          opcoes={(deptos ?? []).map((d) => [d.id, d.nome] as [string, string])}
-        />
         <Selecao
           rotulo="Responsável"
           name="resp"

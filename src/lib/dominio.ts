@@ -33,6 +33,7 @@ export const TIPOS_INSCRICAO: Record<string, string> = {
 
 export const STATUS_CLIENTE: Record<string, string> = {
   ativo: "Ativo",
+  suspenso: "Suspenso",
   inativo: "Inativo",
   prospect: "Prospect",
   encerrado: "Encerrado",

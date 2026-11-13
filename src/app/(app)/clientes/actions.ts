@@ -145,3 +145,123 @@ export async function removerVinculo(clienteId: string, vinculoId: string) {
   await supabase.from("cliente_obrigacoes").delete().eq("id", vinculoId);
   revalidatePath(`/clientes/${clienteId}`);
 }
+
+/** Salva a matriz de obrigações do cliente (só as obrigações exibidas no formulário). */
+export async function salvarObrigacoesCliente(clienteId: string, form: FormData) {
+  await exigirAdmin();
+  const caminho = `/clientes/${clienteId}`;
+  const exibidas = form.getAll("obr").filter((v): v is string => typeof v === "string");
+  const supabase = await createClient();
+  const marcadas = exibidas.filter((o) => form.get(`on_${o}`) === "on");
+  const desmarcadas = exibidas.filter((o) => form.get(`on_${o}`) !== "on");
+  if (marcadas.length) {
+    const { error } = await supabase.from("cliente_obrigacoes").upsert(
+      marcadas.map((o) => ({
+        cliente_id: clienteId,
+        obrigacao_id: o,
+        ativa: true,
+        responsavel_exclusivo_id: texto(form, `resp_${o}`),
+        observacao: texto(form, `obs_${o}`),
+      })),
+      { onConflict: "cliente_id,obrigacao_id" },
+    );
+    if (error) falha(caminho, mensagemErro(error));
+  }
+  if (desmarcadas.length) {
+    const { error } = await supabase
+      .from("cliente_obrigacoes")
+      .delete()
+      .eq("cliente_id", clienteId)
+      .in("obrigacao_id", desmarcadas);
+    if (error) falha(caminho, mensagemErro(error));
+  }
+  revalidatePath(caminho);
+  sucesso(caminho, `Obrigações salvas: ${marcadas.length} ativa(s) neste filtro.`);
+}
+
+/** Vincula todas as obrigações sugeridas pelo perfil (regime + particularidades). */
+export async function vincularSugeridas(clienteId: string, ids: string[]) {
+  await exigirAdmin();
+  const caminho = `/clientes/${clienteId}`;
+  if (!ids.length) sucesso(caminho, "Nenhuma obrigação sugerida para este perfil.");
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("cliente_obrigacoes")
+    .upsert(ids.map((o) => ({ cliente_id: clienteId, obrigacao_id: o, ativa: true })), {
+      onConflict: "cliente_id,obrigacao_id",
+      ignoreDuplicates: true,
+    });
+  if (error) falha(caminho, mensagemErro(error));
+  revalidatePath(caminho);
+  sucesso(caminho, `${ids.length} obrigação(ões) sugerida(s) vinculada(s).`);
+}
+
+/** Edição em lote a partir da lista de clientes. Aplica só os campos preenchidos. */
+export async function editarEmLote(voltar: string, form: FormData) {
+  await exigirAdmin();
+  const ids = form.getAll("ids").filter((v): v is string => typeof v === "string" && v !== "");
+  if (!ids.length) falha(voltar, "Marque pelo menos um cliente.");
+  const supabase = await createClient();
+  const feitos: string[] = [];
+
+  const regime = texto(form, "lote_regime");
+  if (regime) {
+    const { error } = await supabase.from("clientes").update({ regime_tributario: regime === "_limpar" ? null : regime }).in("id", ids);
+    if (error) falha(voltar, mensagemErro(error));
+    feitos.push("regime");
+  }
+  const status = texto(form, "lote_status");
+  if (status) {
+    const { error } = await supabase.from("clientes").update({ status }).in("id", ids);
+    if (error) falha(voltar, mensagemErro(error));
+    feitos.push("status");
+  }
+  const part = texto(form, "lote_particularidade");
+  if (part) {
+    const { error } = await supabase
+      .from("cliente_particularidades")
+      .upsert(ids.map((cliente_id) => ({ cliente_id, particularidade_id: part })), { ignoreDuplicates: true });
+    if (error) falha(voltar, mensagemErro(error));
+    feitos.push("particularidade");
+  }
+  const deptoResp = texto(form, "lote_resp_depto");
+  const usuarioResp = texto(form, "lote_resp_usuario");
+  if (deptoResp && usuarioResp) {
+    const { error } = await supabase
+      .from("cliente_responsaveis")
+      .upsert(ids.map((cliente_id) => ({ cliente_id, departamento_id: deptoResp, usuario_id: usuarioResp })), {
+        onConflict: "cliente_id,departamento_id",
+      });
+    if (error) falha(voltar, mensagemErro(error));
+    feitos.push("responsável");
+  }
+  const obrigacao = texto(form, "lote_obrigacao");
+  if (obrigacao) {
+    const { error } = await supabase
+      .from("cliente_obrigacoes")
+      .upsert(ids.map((cliente_id) => ({ cliente_id, obrigacao_id: obrigacao, ativa: true })), {
+        onConflict: "cliente_id,obrigacao_id",
+      });
+    if (error) falha(voltar, mensagemErro(error));
+    feitos.push("obrigação");
+  }
+  if (form.get("lote_sugeridas") === "on") {
+    let total = 0;
+    for (const id of ids) {
+      const { data: sug } = await supabase.rpc("obrigacoes_sugeridas", { p_cliente: id });
+      const lista = ((sug ?? []) as string[]).map(String);
+      if (!lista.length) continue;
+      await supabase
+        .from("cliente_obrigacoes")
+        .upsert(lista.map((o) => ({ cliente_id: id, obrigacao_id: o, ativa: true })), {
+          onConflict: "cliente_id,obrigacao_id",
+          ignoreDuplicates: true,
+        });
+      total += lista.length;
+    }
+    feitos.push(`${total} obrigação(ões) sugerida(s)`);
+  }
+  if (!feitos.length) falha(voltar, "Escolha o que aplicar aos clientes marcados.");
+  revalidatePath("/clientes");
+  sucesso(voltar, `${ids.length} cliente(s) atualizados: ${feitos.join(", ")}.`);
+}

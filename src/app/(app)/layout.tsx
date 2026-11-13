@@ -1,6 +1,8 @@
 import { MenuLateral } from "@/components/menu-lateral";
 import { exigirUsuario } from "@/lib/sessao";
 import { sair } from "@/app/login/actions";
+import { departamentoAtivo } from "@/lib/departamento";
+import { SeletorDepartamento } from "@/components/seletor-departamento";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const u = await exigirUsuario();
@@ -21,6 +23,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     );
   }
 
+  const depto = await departamentoAtivo();
+
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="border-b border-slate-200 bg-white md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-b-0 md:border-r">
@@ -29,6 +33,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">R</div>
             <span className="text-sm font-semibold">Rotina do Escritório</span>
           </div>
+        </div>
+        <div className="px-3 pb-3">
+          <SeletorDepartamento lista={depto.lista} atual={depto.id} admin={u.admin} />
         </div>
         <div className="px-3 pb-3 md:pb-0">
           <MenuLateral />

@@ -3,7 +3,7 @@
 -- ser conferidas pela equipe contábil antes do uso. Ajuste pela tela de Obrigações.
 
 insert into public.departamentos (nome) values
-  ('Fiscal'), ('Contábil'), ('Pessoal'), ('Societário'), ('Financeiro')
+  ('Fiscal'), ('Contábil'), ('Pessoal (Folha)'), ('Societário'), ('Financeiro')
 on conflict do nothing;
 
 insert into public.particularidades (nome, descricao) values
@@ -53,9 +53,9 @@ select v.nome, v.sigla, d.id, v.freq, v.dia, v.tipo_dia, v.meses, v.ajuste, v.me
 from (values
   ('DAS — Simples Nacional', 'DAS', 'Fiscal', 'M', 20, 'corrido', 1, 'postergar', 3, 10, array['SIMPLES']),
   ('DAS-MEI', 'DAS-MEI', 'Fiscal', 'M', 20, 'corrido', 1, 'postergar', 3, 10, array['MEI']),
-  ('Folha de pagamento', 'FOLHA', 'Pessoal', 'M', 5, 'util', 1, 'antecipar', 2, 10, array[]::text[]),
-  ('FGTS Digital', 'FGTS', 'Pessoal', 'M', 20, 'corrido', 1, 'antecipar', 3, 10, array[]::text[]),
-  ('DCTFWeb', 'DCTFWEB', 'Pessoal', 'M', 15, 'corrido', 1, 'antecipar', 3, 10, array[]::text[]),
+  ('Folha de pagamento', 'FOLHA', 'Pessoal (Folha)', 'M', 5, 'util', 1, 'antecipar', 2, 10, array[]::text[]),
+  ('FGTS Digital', 'FGTS', 'Pessoal (Folha)', 'M', 20, 'corrido', 1, 'antecipar', 3, 10, array[]::text[]),
+  ('DCTFWeb', 'DCTFWEB', 'Pessoal (Folha)', 'M', 15, 'corrido', 1, 'antecipar', 3, 10, array[]::text[]),
   ('EFD-Reinf', 'REINF', 'Fiscal', 'M', 15, 'corrido', 1, 'antecipar', 3, 10, array['PRESUMIDO','REAL']),
   ('PIS/COFINS', 'PISCOFINS', 'Fiscal', 'M', 25, 'corrido', 1, 'antecipar', 3, 10, array['PRESUMIDO','REAL']),
   ('Balancete mensal', 'BALANCETE', 'Contábil', 'M', 20, 'corrido', 1, 'antecipar', 3, 15, array['PRESUMIDO','REAL'])

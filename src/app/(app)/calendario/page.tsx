@@ -4,6 +4,7 @@ import { exigirUsuario } from "@/lib/sessao";
 import { Botao, Cabecalho, LinkBotao, Selecao } from "@/components/ui";
 import { SITUACOES, situacaoDe } from "@/lib/dominio";
 import { hojeISO, somarDias, um } from "@/lib/formato";
+import { departamentoAtivo, idsDepartamento } from "@/lib/departamento";
 
 export const metadata = { title: "Calendário" };
 
@@ -28,7 +29,7 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/calen
   const hoje = hojeISO();
   const mes = /^\d{4}-\d{2}$/.test(p(sp, "mes")) ? p(sp, "mes") : hoje.slice(0, 7);
   const resp = p(sp, "resp") || (eu.admin ? "" : eu.id);
-  const depto = p(sp, "depto");
+  const dep = await departamentoAtivo();
 
   const [ano, numMes] = mes.split("-").map(Number);
   const inicioMes = `${mes}-01`;
@@ -49,13 +50,13 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/calen
     .order("assunto")
     .limit(3000);
   if (resp) q = q.eq("responsavel_id", resp);
-  if (depto) q = q.eq("departamento_id", depto);
+  const filtroDepto = idsDepartamento(dep);
+  if (filtroDepto) q = q.in("departamento_id", filtroDepto);
 
-  const [{ data: tarefas }, { data: feriados }, { data: usuarios }, { data: deptos }] = await Promise.all([
+  const [{ data: tarefas }, { data: feriados }, { data: usuarios }] = await Promise.all([
     q,
     supabase.from("feriados").select("data, nome").eq("abrangencia", "nacional").gte("data", inicioGrade).lte("data", fimGrade),
     supabase.from("usuarios").select("id, nome").eq("ativo", true).order("nome"),
-    supabase.from("departamentos").select("id, nome").eq("ativo", true).order("nome"),
   ]);
 
   const porDia = new Map<string, NonNullable<typeof tarefas>>();
@@ -64,7 +65,7 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/calen
     porDia.set(k, [...(porDia.get(k) ?? []), t]);
   }
   const feriado = new Map((feriados ?? []).map((f) => [f.data, f.nome]));
-  const filtros = new URLSearchParams({ ...(resp && { resp }), ...(depto && { depto }) }).toString();
+  const filtros = new URLSearchParams({ ...(resp && { resp }) }).toString();
   const link = (m: string) => `/calendario?mes=${m}${filtros ? `&${filtros}` : ""}`;
 
   return (
@@ -81,7 +82,7 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/calen
         }
       />
 
-      <form className="mb-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+      <form className="mb-4 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
         <input type="hidden" name="mes" value={mes} />
         <Selecao
           rotulo="Responsável"
@@ -90,7 +91,6 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/calen
           defaultValue={resp}
           opcoes={(usuarios ?? []).map((u) => [u.id, u.id === eu.id ? `${u.nome} (eu)` : u.nome] as [string, string])}
         />
-        <Selecao rotulo="Departamento" name="depto" vazio="Todos" defaultValue={depto} opcoes={(deptos ?? []).map((d) => [d.id, d.nome] as [string, string])} />
         <Botao variante="secundario">Filtrar</Botao>
       </form>
 
@@ -138,7 +138,7 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/calen
                 </ul>
                 {lista.length > POR_DIA && (
                   <Link
-                    href={`/tarefas?situacao=todas&venc=${d}${resp ? `&resp=${resp}` : ""}${depto ? `&depto=${depto}` : ""}`}
+                    href={`/tarefas?situacao=todas&venc=${d}${resp ? `&resp=${resp}` : ""}`}
                     className="mt-0.5 block px-1.5 text-[11px] font-medium text-indigo-600 hover:underline"
                   >
                     +{lista.length - POR_DIA} mais

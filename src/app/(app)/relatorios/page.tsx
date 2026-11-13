@@ -3,6 +3,7 @@ import { exigirUsuario } from "@/lib/sessao";
 import { Aviso, Botao, Cabecalho, Campo, Cartao, Celula, Tabela, Vazio } from "@/components/ui";
 import { GraficoPerformance, type PontoMensal } from "@/components/grafico-performance";
 import { hojeISO, somarDias } from "@/lib/formato";
+import { departamentoAtivo } from "@/lib/departamento";
 
 export const metadata = { title: "Relatórios" };
 
@@ -68,11 +69,12 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
   const inicio = ok(sp.inicio) ? (sp.inicio as string) : inicioPadrao;
   const fim = ok(sp.fim) ? (sp.fim as string) : somarDias(`${somarDias(inicioPadrao, 32).slice(0, 7)}-01`, -1);
 
+  const dep = await departamentoAtivo();
   const supabase = await createClient();
   const [usuarios, deptos, mensal, horasPessoa, horasCliente] = await Promise.all([
-    supabase.rpc("relatorio_produtividade", { p_inicio: inicio, p_fim: fim }),
+    supabase.rpc("relatorio_produtividade", { p_inicio: inicio, p_fim: fim, p_departamento: dep.id }),
     supabase.rpc("relatorio_departamentos", { p_inicio: inicio, p_fim: fim }),
-    supabase.rpc("performance_mensal", { p_meses: 6 }),
+    supabase.rpc("performance_mensal", { p_meses: 6, p_departamento: dep.id }),
     supabase.rpc("relatorio_horas", { p_inicio: inicio, p_fim: fim }),
     supabase.rpc("relatorio_horas_clientes", { p_inicio: inicio, p_fim: fim }),
   ]);
@@ -81,7 +83,7 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
   const meses = Math.max(1, Math.round((Date.parse(fim) - Date.parse(inicio)) / (30.4 * 864e5)));
   const erro = usuarios.error?.message ?? deptos.error?.message ?? mensal.error?.message;
 
-  const linhasDeptos: Linha[] = (deptos.data ?? []).map((d: Linha) => ({ ...d }));
+  const linhasDeptos: Linha[] = (deptos.data ?? []).filter((d: Linha & { departamento_id: string }) => dep.todos || dep.ids.includes(d.departamento_id));
   const tot = linhasDeptos.reduce(
     (a, l) => ({
       no_prazo: a.no_prazo + Number(l.no_prazo),
@@ -103,7 +105,7 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
 
   return (
     <>
-      <Cabecalho titulo="Relatórios" subtitulo="Desempenho pelo vencimento das tarefas que você pode acessar" />
+      <Cabecalho titulo={dep.nome ? `Relatórios — ${dep.nome}` : "Relatórios"} subtitulo="Desempenho pelo vencimento das tarefas que você pode acessar" />
       <Aviso erro={erro} />
 
       <form className="mb-6 flex flex-wrap items-end gap-3">

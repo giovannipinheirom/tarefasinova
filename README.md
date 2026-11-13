@@ -46,6 +46,23 @@ expira na data definida ou quando a equipe encerra o pedido. O cliente só conse
 para o próprio pedido e só baixa o que foi publicado para ele. Isso é garantido por funções e
 políticas no banco, não só pela tela.
 
+## Fase 4 — clientes do G-Click, perfil e departamentos
+
+- **353 clientes importados** do export do G-Click (`Clientes_2026-11-13.xlsx`). Os 15 clientes-modelo
+  "Exemplo" foram ignorados. Origem marcada como `gclick`.
+  - Regime inferido só quando é seguro: CPF → Pessoa Física (156) e CNPJ com nome no padrão MEI → MEI (1).
+  - **Os demais estão "sem regime" e precisam ser classificados.**
+- **Filtro de departamento** no menu lateral (Fiscal, Contábil, Pessoal (Folha)…). Ele vale para Painel,
+  Tarefas, Calendário, Relatórios, Obrigações e a lista/ficha de clientes. Quem pertence só a um
+  departamento vê só o seu, e isso é garantido no banco (RLS), não só na tela.
+- **Ficha do cliente → Obrigações e tarefas:** lista por departamento para marcar o que o cliente tem,
+  com responsável exclusivo e observação. Também mostra as **sugeridas pelo perfil** (regime + particularidades).
+- **Lista de clientes → Editar em lote:** marque vários clientes e defina regime, particularidade, status,
+  responsável de um departamento, uma obrigação ou "vincular sugeridas".
+- **Perfis no estilo G-Click** (regime × atividade): particularidades Comércio, Indústria, Prestador
+  de serviço, Empregador doméstico e Profissional liberal (PF).
+- Importar planilha agora aceita o export do G-Click direto, inclusive os status Suspenso e Desativado e o status complementar.
+
 As regras de negócio pesadas ficam no banco, em `supabase/migrations`:
 - `gerar_tarefas(competência)`: gera as tarefas sem duplicar
 - `calcular_vencimento`: calcula a data de vencimento
@@ -60,7 +77,8 @@ As regras de negócio pesadas ficam no banco, em `supabase/migrations`:
    1. `supabase/migrations/20261113000000_fase1.sql`
    2. `supabase/migrations/20261113010000_fase2.sql` (anexos, relatórios e geração automática)
    3. `supabase/migrations/20261113020000_fase3.sql` (portal do cliente, horas e configurações)
-   4. `supabase/seed.sql` (departamentos, feriados 2026–2027 e obrigações de exemplo)
+   4. `supabase/migrations/20261113030000_fase4_perfis_departamentos.sql` (perfil e filtro por departamento)
+   5. `supabase/seed.sql` (departamentos, feriados 2026–2027 e obrigações de exemplo)
 
    > O projeto **rotina-escritorio** (São Paulo) já foi criado e configurado assim em 13/11/2026.
 4. **Chaves:** em **Project Settings → API**, copie a *Project URL* e a *Publishable key*. Coloque

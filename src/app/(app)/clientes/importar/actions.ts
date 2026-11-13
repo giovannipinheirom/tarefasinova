@@ -48,6 +48,22 @@ export async function importarClientes(_: ResultadoImportacao, form: FormData): 
   }
 
   const supabase = await createClient();
+
+  // "Status complementar" vem como nome: cria os que faltam e troca pelo id
+  const nomesStatus = [...new Set(clientes.map((c) => c.status_complementar).filter((v): v is string => typeof v === "string"))];
+  if (nomesStatus.length) {
+    await supabase.from("status_complementares").upsert(nomesStatus.map((nome) => ({ nome })), { onConflict: "nome", ignoreDuplicates: true });
+  }
+  const { data: statusExistentes } = await supabase.from("status_complementares").select("id, nome");
+  const idStatus = new Map((statusExistentes ?? []).map((s) => [s.nome, s.id]));
+  for (const c of clientes) {
+    if ("status_complementar" in c) {
+      c.status_complementar_id = c.status_complementar ? (idStatus.get(String(c.status_complementar)) ?? null) : null;
+      delete c.status_complementar;
+    }
+    c.origem = c.origem ?? "planilha";
+  }
+
   let gravados = 0;
   const comDoc = [...porChave.values()];
   for (let i = 0; i < comDoc.length; i += 500) {

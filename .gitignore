@@ -41,3 +41,7 @@ yarn-error.log*
 next-env.d.ts
 
 !.env.example
+
+# saídas da importação do G-Click (contêm dados de clientes)
+scripts/importacao-gclick/saida/
+*.xlsx

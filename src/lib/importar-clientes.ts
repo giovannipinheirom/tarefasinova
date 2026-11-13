@@ -31,6 +31,9 @@ const COLUNAS: Record<string, string> = {
   codigo: "codigo_sistema",
   "tipo do cliente": "tipo_cliente",
   "tipo cliente": "tipo_cliente",
+  tipo: "tipo_cliente",
+  "status complementar": "status_complementar",
+  "responsavel legal nome": "responsavel_legal_nome",
   "status do cliente": "status",
   status: "status",
   regime: "regime_tributario",
@@ -146,8 +149,8 @@ export async function lerPlanilha(arquivo: File): Promise<{ clientes: ClienteImp
   }
 
   // acha a linha de cabeçalho (primeira com 'nome'/'razao social')
-  const idxCab = grade.findIndex((l) => l.some((c) => ["razao social", "nome", "cliente"].includes(norm(textoCelula(c) ?? ""))));
-  if (idxCab < 0) throw new Error('Não encontrei a coluna "Razão Social" ou "Nome" no cabeçalho.');
+  const idxCab = grade.findIndex((l) => l.some((c) => ["razao social", "nome", "cliente", "apelido"].includes(norm(textoCelula(c) ?? ""))));
+  if (idxCab < 0) throw new Error('Não encontrei a coluna "Razão Social", "Nome" ou "Apelido" no cabeçalho.');
   const cab = grade[idxCab].map((c) => COLUNAS[norm(textoCelula(c) ?? "")] ?? null);
   const colunas = [...new Set(cab.filter((c): c is string => !!c))];
 
@@ -161,6 +164,13 @@ export async function lerPlanilha(arquivo: File): Promise<{ clientes: ClienteImp
       const v = linha[j];
       c[col] = col.startsWith("data_") ? data(v instanceof Date ? v : textoCelula(v)) : textoCelula(v);
     });
+    // Export do G-Click traz só "Apelido": usa como razão social
+    if (!c.razao_social && c.apelido) c.razao_social = c.apelido;
+    // clientes-modelo do G-Click ("Exemplo - Simples Comércio" etc.) não são clientes reais
+    if (String(c.status_complementar ?? "").toLowerCase() === "exemplo" || /^exemplos*-/i.test(String(c.razao_social ?? ""))) {
+      avisos.push(`Linha ${n}: cliente-modelo do G-Click ignorado (${c.razao_social}).`);
+      return;
+    }
     if (!c.razao_social) {
       if (Object.values(c).some(Boolean)) avisos.push(`Linha ${n}: sem razão social — ignorada.`);
       return;
@@ -173,7 +183,7 @@ export async function lerPlanilha(arquivo: File): Promise<{ clientes: ClienteImp
     if (c.tipo_inscricao === "CPF" && dig && dig.length !== 11) avisos.push(`Linha ${n}: CPF com ${dig.length} dígitos.`);
 
     const st = norm(String(c.status ?? "ativo"));
-    c.status = st.startsWith("inativ") ? "inativo" : st.startsWith("encerr") || st.startsWith("baix") ? "encerrado" : st.startsWith("prosp") ? "prospect" : "ativo";
+    c.status = st.startsWith("inativ") || st.startsWith("desativ") ? "inativo" : st.startsWith("suspens") ? "suspenso" : st.startsWith("encerr") || st.startsWith("baix") ? "encerrado" : st.startsWith("prosp") ? "prospect" : "ativo";
     if (c.regime_tributario) {
       const r = norm(String(c.regime_tributario));
       c.regime_tributario = REGIME.find(([re]) => re.test(r))?.[1] ?? "OUTRO";
