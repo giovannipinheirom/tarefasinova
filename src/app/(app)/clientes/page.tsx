@@ -38,7 +38,14 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
       <Cabecalho
         titulo="Clientes"
         subtitulo={`${clientes?.length ?? 0} cliente(s)`}
-        acoes={eu.admin && <LinkBotao href="/clientes/novo">Novo cliente</LinkBotao>}
+        acoes={
+          eu.admin && (
+            <>
+              <LinkBotao href="/clientes/importar" variante="secundario">Importar planilha</LinkBotao>
+              <LinkBotao href="/clientes/novo">Novo cliente</LinkBotao>
+            </>
+          )
+        }
       />
       <Aviso erro={sp.erro ?? error?.message} ok={sp.ok} />
       <form className="mb-4 grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">

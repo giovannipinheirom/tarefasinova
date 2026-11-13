@@ -7,6 +7,14 @@ import { SeloSituacao } from "@/components/selo-situacao";
 import { FREQUENCIAS, TIPOS_ATIVIDADE, situacaoDe } from "@/lib/dominio";
 import { competencia, data, dataHora, hojeISO, um } from "@/lib/formato";
 import { comentar, concluir, dispensar, finalizar, marcarAtividade, prorrogar, reabrir, salvarDetalhes } from "../actions";
+import { removerAnexo } from "../anexos-actions";
+import { EnviarAnexos } from "./enviar-anexos";
+
+function tamanho(bytes: number | null) {
+  if (bytes == null) return "—";
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1).replace(".", ",")} MB`;
+}
 
 export const metadata = { title: "Tarefa" };
 
@@ -25,7 +33,7 @@ export default async function TarefaPage({ params, searchParams }: PageProps<"/t
   const sp = await searchParams;
   await exigirUsuario();
   const supabase = await createClient();
-  const [{ data: t }, { data: atividades }, { data: andamentos }, { data: usuarios }] = await Promise.all([
+  const [{ data: t }, { data: atividades }, { data: andamentos }, { data: usuarios }, { data: anexos }] = await Promise.all([
     supabase
       .from("tarefas")
       .select(
@@ -36,8 +44,15 @@ export default async function TarefaPage({ params, searchParams }: PageProps<"/t
     supabase.from("tarefa_atividades").select("*, feita_por_u:usuarios(nome)").eq("tarefa_id", id).order("ordem"),
     supabase.from("tarefa_andamentos").select("*, usuarios(nome)").eq("tarefa_id", id).order("criado_em", { ascending: false }),
     supabase.from("usuarios").select("id, nome").eq("ativo", true).order("nome"),
+    supabase
+      .from("anexos")
+      .select("id, nome, tamanho, storage_path, criado_em, atividade_id, usuarios(nome)")
+      .eq("tarefa_id", id)
+      .order("criado_em", { ascending: false }),
   ]);
   if (!t) notFound();
+  const anexoPorCaminho = new Map((anexos ?? []).map((a) => [a.storage_path, a.id]));
+  const atividadesArquivo = (atividades ?? []).filter((a) => ["A", "V", "N", "D", "P", "H"].includes(a.tipo));
 
   const hoje = hojeISO();
   const sit = situacaoDe(t, hoje);
@@ -115,6 +130,14 @@ export default async function TarefaPage({ params, searchParams }: PageProps<"/t
                         <p className="text-xs text-slate-400">
                           {TIPOS_ATIVIDADE[a.tipo] ?? a.tipo}
                           {a.feita && ` · ${um(a.feita_por_u)?.nome ?? ""} em ${dataHora(a.feita_em)}`}
+                          {a.arquivo_path && anexoPorCaminho.get(a.arquivo_path) && (
+                            <>
+                              {" · "}
+                              <a href={`/anexos/${anexoPorCaminho.get(a.arquivo_path)}`} target="_blank" className="text-indigo-600 hover:underline">
+                                ver arquivo
+                              </a>
+                            </>
+                          )}
                         </p>
                       </div>
                       {TIPOS_COM_VALOR.has(a.tipo) && (
@@ -133,9 +156,32 @@ export default async function TarefaPage({ params, searchParams }: PageProps<"/t
             ) : (
               <p className="text-sm text-slate-400">Esta tarefa não tem checklist.</p>
             )}
-            <p className="mt-3 text-xs text-slate-400">
-              Anexos de arquivos chegam na fase 2. Por enquanto, registre o envio no histórico.
-            </p>
+          </Cartao>
+
+          <Cartao titulo={`Anexos (${anexos?.length ?? 0})`}>
+            {(anexos ?? []).length > 0 && (
+              <ul className="mb-4 divide-y divide-slate-100 text-sm">
+                {(anexos ?? []).map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3 py-2">
+                    <div className="min-w-0">
+                      <a href={`/anexos/${a.id}`} target="_blank" className="block truncate font-medium text-indigo-700 hover:underline">
+                        {a.nome}
+                      </a>
+                      <p className="text-xs text-slate-400">
+                        {tamanho(a.tamanho)} · {um(a.usuarios)?.nome ?? "—"} · {dataHora(a.criado_em)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-3 text-xs">
+                      <a href={`/anexos/${a.id}?baixar=1`} className="text-slate-600 hover:underline">Baixar</a>
+                      <form action={removerAnexo.bind(null, id, a.id)}>
+                        <button className="text-red-600 hover:underline">Remover</button>
+                      </form>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <EnviarAnexos tarefaId={id} atividades={atividadesArquivo.filter((a) => !a.feita).map((a) => ({ id: a.id, titulo: a.titulo }))} />
           </Cartao>
 
           <Cartao titulo="Histórico">

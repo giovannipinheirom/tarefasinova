@@ -37,6 +37,7 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
   const comp = p(sp, "comp");
   const cliente = p(sp, "cliente");
   const busca = p(sp, "q");
+  const venc = /^\d{4}-\d{2}-\d{2}$/.test(p(sp, "venc")) ? p(sp, "venc") : "";
 
   const supabase = await createClient();
   let q = supabase
@@ -78,6 +79,7 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
   else if (resp) q = q.eq("responsavel_id", resp);
   if (comp) q = q.eq("competencia", `${comp}-01`);
   if (cliente) q = q.eq("cliente_id", cliente);
+  if (venc) q = q.eq("data_vencimento", venc);
   if (busca) q = q.ilike("assunto", `%${busca.replace(/[%,()]/g, " ")}%`);
 
   const [{ data: tarefas, error }, { data: deptos }, { data: usuarios }] = await Promise.all([
@@ -134,6 +136,7 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
         <Campo rotulo="Competência" name="comp" type="month" defaultValue={comp} />
         <Campo rotulo="Assunto" name="q" defaultValue={busca} placeholder="Buscar…" />
         {cliente && <input type="hidden" name="cliente" value={cliente} />}
+        {venc && <input type="hidden" name="venc" value={venc} />}
         <Botao variante="secundario">Filtrar</Botao>
       </form>
 
