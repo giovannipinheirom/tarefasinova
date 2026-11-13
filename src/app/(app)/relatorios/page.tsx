@@ -69,11 +69,16 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
   const fim = ok(sp.fim) ? (sp.fim as string) : somarDias(`${somarDias(inicioPadrao, 32).slice(0, 7)}-01`, -1);
 
   const supabase = await createClient();
-  const [usuarios, deptos, mensal] = await Promise.all([
+  const [usuarios, deptos, mensal, horasPessoa, horasCliente] = await Promise.all([
     supabase.rpc("relatorio_produtividade", { p_inicio: inicio, p_fim: fim }),
     supabase.rpc("relatorio_departamentos", { p_inicio: inicio, p_fim: fim }),
     supabase.rpc("performance_mensal", { p_meses: 6 }),
+    supabase.rpc("relatorio_horas", { p_inicio: inicio, p_fim: fim }),
+    supabase.rpc("relatorio_horas_clientes", { p_inicio: inicio, p_fim: fim }),
   ]);
+  const hh = (m: number) => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+  // meses no período, para converter honorário mensal em valor do período
+  const meses = Math.max(1, Math.round((Date.parse(fim) - Date.parse(inicio)) / (30.4 * 864e5)));
   const erro = usuarios.error?.message ?? deptos.error?.message ?? mensal.error?.message;
 
   const linhasDeptos: Linha[] = (deptos.data ?? []).map((d: Linha) => ({ ...d }));
@@ -151,6 +156,46 @@ export default async function RelatoriosPage({ searchParams }: PageProps<"/relat
 
         <TabelaDesempenho titulo="Por pessoa" linhas={(usuarios.data ?? []) as Linha[]} />
         <TabelaDesempenho titulo="Por departamento" linhas={linhasDeptos} />
+
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Cartao titulo="Horas lançadas por pessoa (pela data do lançamento)">
+            {(horasPessoa.data ?? []).length ? (
+              <Tabela cabecalhos={["Pessoa", "Horas", "Lançamentos"]}>
+                {(horasPessoa.data as { usuario_id: string; nome: string; minutos: number; apontamentos: number }[]).map((h) => (
+                  <tr key={h.usuario_id}>
+                    <Celula className="font-medium">{h.nome}</Celula>
+                    <Celula className="tabular-nums">{hh(Number(h.minutos))}</Celula>
+                    <Celula className="tabular-nums text-slate-500">{h.apontamentos}</Celula>
+                  </tr>
+                ))}
+              </Tabela>
+            ) : (
+              <Vazio>Nenhuma hora lançada no período.</Vazio>
+            )}
+          </Cartao>
+          <Cartao titulo="Clientes que mais consomem horas">
+            {(horasCliente.data ?? []).length ? (
+              <Tabela cabecalhos={["Cliente", "Horas", "Honorário no período", "R$ por hora"]}>
+                {(horasCliente.data as { cliente_id: string; nome: string; honorario: number | null; minutos: number }[]).map((c) => {
+                  const valor = c.honorario != null ? Number(c.honorario) * meses : null;
+                  const porHora = valor != null && Number(c.minutos) > 0 ? valor / (Number(c.minutos) / 60) : null;
+                  return (
+                    <tr key={c.cliente_id}>
+                      <Celula className="font-medium">{c.nome}</Celula>
+                      <Celula className="tabular-nums">{hh(Number(c.minutos))}</Celula>
+                      <Celula className="tabular-nums">{valor != null ? valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—"}</Celula>
+                      <Celula className="tabular-nums">
+                        {porHora != null ? porHora.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "—"}
+                      </Celula>
+                    </tr>
+                  );
+                })}
+              </Tabela>
+            ) : (
+              <Vazio>Nenhuma hora lançada para clientes no período.</Vazio>
+            )}
+          </Cartao>
+        </div>
       </div>
     </>
   );

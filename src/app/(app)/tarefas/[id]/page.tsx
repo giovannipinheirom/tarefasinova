@@ -8,7 +8,16 @@ import { FREQUENCIAS, TIPOS_ATIVIDADE, situacaoDe } from "@/lib/dominio";
 import { competencia, data, dataHora, hojeISO, um } from "@/lib/formato";
 import { comentar, concluir, dispensar, finalizar, marcarAtividade, prorrogar, reabrir, salvarDetalhes } from "../actions";
 import { removerAnexo } from "../anexos-actions";
+import { registrarHoras, removerApontamento } from "../horas-actions";
+import { alternarPublicacao } from "../../pedidos/actions";
+import { CartaoPedidos } from "@/components/cartao-pedidos";
 import { EnviarAnexos } from "./enviar-anexos";
+
+function horas(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h}h${m ? String(m).padStart(2, "0") : ""}` : `${m}min`;
+}
 
 function tamanho(bytes: number | null) {
   if (bytes == null) return "—";
@@ -31,9 +40,17 @@ const TIPOS_COM_VALOR = new Set(["B", "F", "G", "D", "Z"]);
 export default async function TarefaPage({ params, searchParams }: PageProps<"/tarefas/[id]">) {
   const { id } = await params;
   const sp = await searchParams;
-  await exigirUsuario();
   const supabase = await createClient();
-  const [{ data: t }, { data: atividades }, { data: andamentos }, { data: usuarios }, { data: anexos }] = await Promise.all([
+  const eu = await exigirUsuario();
+  const [
+    { data: t },
+    { data: atividades },
+    { data: andamentos },
+    { data: usuarios },
+    { data: anexos },
+    { data: apontamentos },
+    { data: categoriasTempo },
+  ] = await Promise.all([
     supabase
       .from("tarefas")
       .select(
@@ -46,10 +63,17 @@ export default async function TarefaPage({ params, searchParams }: PageProps<"/t
     supabase.from("usuarios").select("id, nome").eq("ativo", true).order("nome"),
     supabase
       .from("anexos")
-      .select("id, nome, tamanho, storage_path, criado_em, atividade_id, usuarios(nome)")
+      .select("id, nome, tamanho, storage_path, criado_em, atividade_id, enviado_pelo_cliente, usuarios(nome)")
       .eq("tarefa_id", id)
       .order("criado_em", { ascending: false }),
+    supabase
+      .from("apontamentos")
+      .select("id, data, minutos, descricao, usuario_id, usuarios(nome), categorias_tempo(nome)")
+      .eq("tarefa_id", id)
+      .order("data", { ascending: false }),
+    supabase.from("categorias_tempo").select("id, nome").order("nome"),
   ]);
+  const totalMin = (apontamentos ?? []).reduce((s, a) => s + a.minutos, 0);
   if (!t) notFound();
   const anexoPorCaminho = new Map((anexos ?? []).map((a) => [a.storage_path, a.id]));
   const atividadesArquivo = (atividades ?? []).filter((a) => ["A", "V", "N", "D", "P", "H"].includes(a.tipo));
@@ -168,7 +192,13 @@ export default async function TarefaPage({ params, searchParams }: PageProps<"/t
                         {a.nome}
                       </a>
                       <p className="text-xs text-slate-400">
-                        {tamanho(a.tamanho)} · {um(a.usuarios)?.nome ?? "—"} · {dataHora(a.criado_em)}
+                        {tamanho(a.tamanho)} ·{" "}
+                        {a.enviado_pelo_cliente ? (
+                          <span className="font-medium text-emerald-700">enviado pelo cliente</span>
+                        ) : (
+                          (um(a.usuarios)?.nome ?? "—")
+                        )}{" "}
+                        · {dataHora(a.criado_em)}
                       </p>
                     </div>
                     <div className="flex shrink-0 gap-3 text-xs">
@@ -231,6 +261,13 @@ export default async function TarefaPage({ params, searchParams }: PageProps<"/t
                   <Botao variante="secundario" className="w-full">Reabrir</Botao>
                 </form>
               )}
+              {cli && (
+                <form action={alternarPublicacao.bind(null, id, !t.publicada_no_portal)}>
+                  <Botao variante="secundario" className="w-full">
+                    {t.publicada_no_portal ? "✓ No portal do cliente — remover" : "Publicar no portal do cliente"}
+                  </Botao>
+                </form>
+              )}
               <p className="text-xs text-slate-500">
                 Criada por {um(t.criador)?.nome ?? "sistema"}
                 {um(t.concluidor)?.nome && ` · concluída por ${um(t.concluidor)?.nome}`}
@@ -274,6 +311,54 @@ export default async function TarefaPage({ params, searchParams }: PageProps<"/t
                 </Cartao>
               )}
             </>
+          )}
+
+          <Cartao titulo={`Horas${totalMin ? ` — ${horas(totalMin)}` : ""}`}>
+            {(apontamentos ?? []).length > 0 && (
+              <ul className="mb-3 divide-y divide-slate-100 text-sm">
+                {(apontamentos ?? []).map((a) => (
+                  <li key={a.id} className="flex items-start justify-between gap-2 py-1.5">
+                    <div className="min-w-0">
+                      <span className="font-medium tabular-nums">{horas(a.minutos)}</span>
+                      <span className="text-slate-500"> · {um(a.usuarios)?.nome} · {data(a.data)}</span>
+                      {(um(a.categorias_tempo)?.nome || a.descricao) && (
+                        <p className="truncate text-xs text-slate-400">
+                          {[um(a.categorias_tempo)?.nome, a.descricao].filter(Boolean).join(" — ")}
+                        </p>
+                      )}
+                    </div>
+                    {a.usuario_id === eu.id && (
+                      <form action={removerApontamento.bind(null, id, a.id)}>
+                        <button className="text-xs text-slate-400 hover:text-red-600">✕</button>
+                      </form>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+            <form action={registrarHoras.bind(null, id)} className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <Campo rotulo="Tempo" name="duracao" placeholder="1:30" required />
+                <Campo rotulo="Data" name="data" type="date" defaultValue={hoje} />
+              </div>
+              <Selecao
+                rotulo="Categoria"
+                name="categoria_id"
+                vazio="—"
+                opcoes={(categoriasTempo ?? []).map((c) => [c.id, c.nome] as [string, string])}
+              />
+              <Campo rotulo="Descrição" name="descricao" />
+              <Botao variante="secundario" className="w-full">Lançar horas</Botao>
+            </form>
+          </Cartao>
+
+          {cli && (
+            <CartaoPedidos
+              clienteId={cli.id}
+              tarefaId={id}
+              voltar={`/tarefas/${id}`}
+              tituloPadrao={`Documentos para: ${t.assunto}${t.competencia ? ` (${competencia(t.competencia)})` : ""}`}
+            />
           )}
 
           {obr && (

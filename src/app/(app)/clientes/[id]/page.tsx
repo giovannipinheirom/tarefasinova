@@ -6,6 +6,7 @@ import { Aviso, Botao, Cabecalho, Campo, Cartao, LinkBotao, Selecao, Selo } from
 import { FREQUENCIAS } from "@/lib/dominio";
 import { data as fmtData, documento, um } from "@/lib/formato";
 import { FormCliente } from "../form-cliente";
+import { CartaoPedidos } from "@/components/cartao-pedidos";
 import {
   adicionarContato,
   alternarVinculo,
@@ -178,6 +179,8 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
               <Botao variante="secundario">Adicionar contato</Botao>
             </form>
           </Cartao>
+
+          <CartaoPedidos clienteId={id} voltar={`/clientes/${id}`} />
 
           <Cartao titulo="Últimas tarefas">
             <ul className="divide-y divide-slate-100 text-sm">

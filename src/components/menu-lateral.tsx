@@ -12,6 +12,7 @@ const ITENS = [
   { href: "/obrigacoes", rotulo: "Obrigações" },
   { href: "/equipe", rotulo: "Equipe" },
   { href: "/feriados", rotulo: "Feriados" },
+  { href: "/configuracoes", rotulo: "Configurações" },
 ];
 
 export function MenuLateral() {

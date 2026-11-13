@@ -30,6 +30,22 @@ departamentos. Modelo de dados e decisões em [`docs/modelo-de-dados.md`](docs/m
 Os anexos sobem direto do navegador para o Supabase Storage, no bucket privado `anexos`. A
 permissão segue a mesma regra das tarefas.
 
+## Fase 3 — o que entrou
+
+| Recurso | Onde |
+|---|---|
+| **Portal do cliente**: link seguro, sem login, para o cliente enviar documentos (vários arquivos, até 25 MB) e baixar as guias publicadas | `/portal/<token>` |
+| **Pedidos de documentos**: lista do que pedir, prazo, envio do link por **WhatsApp**, **e-mail** ou copiar; a tarefa fica com a pendência "Aguardando cliente" até o envio | Fichas do cliente e da tarefa |
+| **Publicar no portal**: as guias anexadas à tarefa aparecem para o cliente baixar | Ficha da tarefa |
+| **Apontamento de horas** por tarefa ("45", "1:30", "2h"), com categorias | Ficha da tarefa |
+| **Horas nos relatórios**: por pessoa e por cliente, com **R$ por hora** (honorário ÷ horas) | `/relatorios` |
+| **Configurações**: nome, contato e endereço público do escritório, categorias de horas e histórico da geração automática | `/configuracoes` |
+
+O portal não usa login. Ele funciona com um token aleatório de 48 caracteres por pedido, que
+expira na data definida ou quando a equipe encerra o pedido. O cliente só consegue enviar arquivos
+para o próprio pedido e só baixa o que foi publicado para ele. Isso é garantido por funções e
+políticas no banco, não só pela tela.
+
 As regras de negócio pesadas ficam no banco, em `supabase/migrations`:
 - `gerar_tarefas(competência)`: gera as tarefas sem duplicar
 - `calcular_vencimento`: calcula a data de vencimento
@@ -43,7 +59,10 @@ As regras de negócio pesadas ficam no banco, em `supabase/migrations`:
 3. **Rode o banco:** no Supabase, abra **SQL Editor**, cole e execute, nesta ordem:
    1. `supabase/migrations/20261113000000_fase1.sql`
    2. `supabase/migrations/20261113010000_fase2.sql` (anexos, relatórios e geração automática)
-   3. `supabase/seed.sql` (departamentos, feriados 2026–2027 e obrigações de exemplo)
+   3. `supabase/migrations/20261113020000_fase3.sql` (portal do cliente, horas e configurações)
+   4. `supabase/seed.sql` (departamentos, feriados 2026–2027 e obrigações de exemplo)
+
+   > O projeto **rotina-escritorio** (São Paulo) já foi criado e configurado assim em 13/11/2026.
 4. **Chaves:** em **Project Settings → API**, copie a *Project URL* e a *Publishable key*. Coloque
    as duas no arquivo `.env.local` na raiz do projeto, no formato de `.env.example`.
 5. **Rode o sistema:**
@@ -69,6 +88,17 @@ As regras de negócio pesadas ficam no banco, em `supabase/migrations`:
 4. **Clientes → Responsáveis por departamento:** define quem recebe as tarefas.
 5. **Tarefas → Gerar:** escolha a competência (ex.: 10/2026) e gere as tarefas do mês.
 
-## Próximas fases
+## Publicar na internet (Vercel)
 
-- **Fase 3:** portal do cliente (envio de documentos por link), notificações por e-mail, apontamento de horas e publicação na Vercel.
+1. Envie o código para um repositório **privado** no GitHub.
+2. Em [vercel.com](https://vercel.com), importe o repositório e cadastre as duas variáveis do
+   `.env.local` (`NEXT_PUBLIC_SUPABASE_URL` e `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`).
+3. Depois do deploy:
+   - No Supabase, em **Authentication → URL Configuration**, troque o *Site URL* pelo endereço da Vercel.
+   - No sistema, em **Configurações**, preencha o *Endereço público*. Os links do portal passam a usar esse endereço.
+
+## Próximos passos possíveis
+
+- Envio automático de e-mails pelo próprio sistema (hoje o e-mail abre no programa de e-mail de quem envia).
+- Resumo diário por e-mail para a equipe com o que vence no dia.
+- Integração com o sistema contábil (Domínio, Alterdata, etc.).

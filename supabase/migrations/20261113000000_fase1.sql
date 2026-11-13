@@ -271,7 +271,8 @@ create table public.feriados (
   abrangencia text not null default 'nacional' check (abrangencia in ('nacional','estadual','municipal')),
   uf char(2),
   cidade text,
-  unique (data, abrangencia, uf, cidade)
+  -- nulls not distinct: feriado nacional (uf/cidade nulos) não pode duplicar
+  constraint feriados_unicos unique nulls not distinct (data, abrangencia, uf, cidade)
 );
 
 -- =============================================================
