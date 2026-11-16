@@ -105,8 +105,10 @@ export async function liberarUsuario(id: string) {
   const supabase = await createClient();
   const { error } = await supabase.from("usuarios").update({ ativo: true }).eq("id", id);
   if (error) falha("/equipe", mensagemErro(error));
+  // garante que o e-mail esteja confirmado (senão o login é recusado)
+  await supabase.rpc("admin_definir_acesso", { p_usuario: id });
   revalidatePath("/equipe");
-  sucesso(`/equipe/${id}`, "Acesso liberado. Agora marque os departamentos da pessoa.");
+  sucesso(`/equipe/${id}?aba=cadastro`, "Acesso liberado. Agora marque os departamentos da pessoa.");
 }
 
 /** Repassa tarefas em aberto (e a carteira) de uma pessoa para outra. */
@@ -129,31 +131,39 @@ export async function repassarUsuario(id: string, form: FormData) {
   sucesso(caminho, `${r?.tarefas ?? 0} tarefa(s) e ${r?.empresas ?? 0} empresa(s) repassadas.`);
 }
 
-/** Convite por e-mail (precisa de SUPABASE_SECRET_KEY no servidor). */
-export async function convidarUsuario(form: FormData) {
+/** Cria a conta com e-mail e senha provisória; a pessoa troca a senha no primeiro acesso. */
+export async function criarAcesso(form: FormData) {
   await exigirAdmin();
-  const email = texto(form, "email")?.toLowerCase();
   const nome = texto(form, "nome");
-  if (!email || !nome) falha("/equipe", "Informe nome e e-mail.");
-  if (!process.env.SUPABASE_SECRET_KEY) {
-    falha("/equipe", "Para convidar por e-mail, configure SUPABASE_SECRET_KEY na Vercel. Enquanto isso, peça para a pessoa usar “Criar conta da equipe” no login e libere aqui.");
-  }
-  const { createClient: criarAdmin } = await import("@supabase/supabase-js");
-  const adm = criarAdmin(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SECRET_KEY!, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
+  const email = texto(form, "email");
+  const senha = texto(form, "senha");
+  if (!nome || !email || !senha) falha("/equipe", "Informe nome, e-mail e senha provisória.");
   const supabase = await createClient();
-  const { data: cfg } = await supabase.from("configuracoes").select("url_publica").eq("id", 1).maybeSingle();
-  const { data, error } = await adm.auth.admin.inviteUserByEmail(email, {
-    data: { nome },
-    redirectTo: cfg?.url_publica ? `${cfg.url_publica}/login` : undefined,
+  const { data, error } = await supabase.rpc("admin_criar_usuario", {
+    p_email: email,
+    p_nome: nome,
+    p_senha: senha,
+    p_departamentos: form.getAll("departamentos").map(String).filter(Boolean),
+    p_admin: marcado(form, "admin"),
   });
   if (error) falha("/equipe", mensagemErro(error));
-  const id = data.user.id;
-  // o gatilho cria o perfil inativo; o convite já libera e vincula aos departamentos marcados
-  await supabase.from("usuarios").update({ ativo: true, nome }).eq("id", id);
-  const deptos = form.getAll("departamentos").map(String).filter(Boolean);
-  if (deptos.length) await supabase.from("usuario_departamentos").insert(deptos.map((d) => ({ usuario_id: id, departamento_id: d })));
   revalidatePath("/equipe");
-  sucesso(`/equipe/${id}`, `Convite enviado para ${email}.`);
+  sucesso(`/equipe/${data}?aba=cadastro`, `Acesso criado para ${email}. Passe a senha provisória para a pessoa: ela vai trocar no primeiro acesso.`);
+}
+
+/** Troca o e-mail e/ou define uma nova senha provisória. */
+export async function definirAcesso(id: string, form: FormData) {
+  await exigirAdmin();
+  const caminho = `/equipe/${id}?aba=cadastro`;
+  const email = texto(form, "email");
+  const senha = texto(form, "senha");
+  if (!email && !senha) falha(caminho, "Informe um novo e-mail ou uma nova senha.");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("admin_definir_acesso", { p_usuario: id, p_email: email, p_senha: senha });
+  if (error) falha(caminho, mensagemErro(error));
+  revalidatePath("/equipe");
+  sucesso(
+    caminho,
+    [email && "E-mail de acesso atualizado.", senha && "Nova senha provisória definida: a pessoa vai trocar no próximo acesso."].filter(Boolean).join(" "),
+  );
 }

@@ -303,11 +303,15 @@ async function AbaMapa({
   );
   const linhas = [...linhasMap.values()].sort((a, b) => a.feitas / a.total - b.feitas / b.total || a.nome.localeCompare(b.nome));
 
+  const { data: blocos } = await supabase.from("mapa_blocos").select("id, nome, obrigacoes").eq("departamento_id", deptoId).order("ordem");
+
   return (
     <MapaObrigacoes
       colunas={colunas.map(({ id, nome, curto, venc, fixa }) => ({ id, nome, curto, venc, fixa }))}
       linhas={linhas}
       hoje={hoje}
+      deptoId={deptoId}
+      blocos={(blocos ?? []).map((b) => ({ id: b.id, nome: b.nome, obrigacoes: (b.obrigacoes ?? []) as string[] }))}
     />
   );
 }

@@ -67,10 +67,10 @@ export default async function PainelPage({ searchParams }: PageProps<"/">) {
   const link = (f: string) => `/?f=${f}${busca ? `&q=${encodeURIComponent(busca)}` : ""}`;
 
   const cards = [
-    { rotulo: "Atrasadas", valor: atrasadas.count ?? 0, href: "/tarefas?situacao=atrasada", cor: "text-red-600" },
-    { rotulo: "Vencem hoje", valor: vencemHoje.count ?? 0, href: "/tarefas?situacao=hoje", cor: "text-amber-600" },
-    { rotulo: "Próximos 7 dias", valor: semana.count ?? 0, href: "/tarefas?situacao=semana", cor: "text-sky-600" },
-    { rotulo: "Aguardando revisão", valor: revisao.count ?? 0, href: "/tarefas?situacao=concluida", cor: "text-violet-600" },
+    { rotulo: "Atrasadas", valor: atrasadas.count ?? 0, href: "/tarefas?situacao=atrasada", cor: "text-slate-900" },
+    { rotulo: "Vencem hoje", valor: vencemHoje.count ?? 0, href: "/tarefas?situacao=hoje", cor: "text-slate-900" },
+    { rotulo: "Próximos 7 dias", valor: semana.count ?? 0, href: "/tarefas?situacao=semana", cor: "text-slate-900" },
+    { rotulo: "Aguardando revisão", valor: revisao.count ?? 0, href: "/tarefas?situacao=concluida", cor: "text-slate-900" },
   ];
 
   return (

@@ -10,6 +10,7 @@ import {
   adicionarAtividade,
   alternarVinculo,
   aplicarNasTarefas,
+  excluirObrigacao,
   gerarDaObrigacao,
   moverAtividade,
   removerAtividade,
@@ -98,6 +99,19 @@ export default async function ObrigacaoPage({ params, searchParams }: PageProps<
               <Campo rotulo="Competência" name="competencia" type="month" defaultValue={compAnterior} required />
               <Botao variante="secundario">Gerar para as {ativos} empresa(s) vinculadas</Botao>
               <p className="w-full text-xs text-slate-500">Só cria o que ainda não existe. Útil depois de vincular empresas ou corrigir uma geração.</p>
+            </form>
+          </Cartao>
+
+          <Cartao titulo="Apagar obrigação">
+            <form action={excluirObrigacao.bind(null, id)} className="space-y-3">
+              <p className="text-sm text-slate-600">
+                Apaga a obrigação, os vínculos com as empresas e <b>todas as tarefas dela</b> (abertas e concluídas). Ela some do mapa de
+                obrigações. Se quiser só parar de gerar tarefas novas, desmarque “Ativa” acima.
+              </p>
+              <Marcador rotulo="Confirmo que quero apagar esta obrigação e as tarefas dela (não dá para desfazer)" name="confirmar" value="sim" />
+              <div className="flex justify-end">
+                <Botao variante="perigo">Apagar obrigação</Botao>
+              </div>
             </form>
           </Cartao>
         </div>

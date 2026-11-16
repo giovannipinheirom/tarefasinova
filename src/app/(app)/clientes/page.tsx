@@ -88,7 +88,8 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
         acoes={
           eu.admin && (
             <>
-              <LinkBotao href="/clientes/importar" variante="secundario">Importar planilha</LinkBotao>
+              <LinkBotao href="/clientes/perfil" variante="secundario">Perfil em lote (planilha)</LinkBotao>
+              <LinkBotao href="/clientes/importar" variante="secundario">Importar clientes</LinkBotao>
               <LinkBotao href="/clientes/novo">Novo cliente</LinkBotao>
             </>
           )
@@ -108,17 +109,21 @@ export default async function ClientesPage({ searchParams }: PageProps<"/cliente
       {eu.admin && (clientes?.length ?? 0) > 0 && (
         <div className="mb-4">
           <Cartao titulo="Editar em lote os clientes marcados">
-            <form id="lote" action={editarEmLote.bind(null, voltar)} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
-              <Selecao rotulo="Definir regime" name="lote_regime" vazio="— manter —" opcoes={[...Object.entries(REGIMES), ["_limpar", "(limpar regime)"]]} />
-              <Selecao rotulo="Adicionar particularidade" name="lote_particularidade" vazio="— nenhuma —" opcoes={(parts ?? []).map((x) => [x.id, x.nome] as [string, string])} />
-              <Selecao rotulo="Vincular obrigação" name="lote_obrigacao" vazio="— nenhuma —" opcoes={(obrigacoesDepto ?? []).map((o) => [o.id, o.nome] as [string, string])} />
-              <Selecao rotulo="Mudar status" name="lote_status" vazio="— manter —" opcoes={STATUS_CLIENTE} />
-              <Selecao rotulo="Responsável do departamento…" name="lote_resp_depto" vazio="— nenhum —" opcoes={dep.lista.map((d) => [d.id, d.nome] as [string, string])} defaultValue={dep.id ?? ""} />
-              <Selecao rotulo="…passa a ser" name="lote_resp_usuario" vazio="— escolha —" opcoes={(usuarios ?? []).map((u) => [u.id, u.nome] as [string, string])} />
-              <div className="lg:col-span-1">
-                <Marcador rotulo="Vincular obrigações sugeridas pelo perfil" name="lote_sugeridas" />
+            <form id="lote" action={editarEmLote.bind(null, voltar)} className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end">
+                <Selecao rotulo="Definir regime" name="lote_regime" vazio="— manter —" opcoes={[...Object.entries(REGIMES), ["_limpar", "(limpar regime)"]]} />
+                <Selecao rotulo="Tipo de cliente" name="lote_tipo" vazio="— manter —" opcoes={[["Fixo", "Fixo"], ["Eventual", "Eventual"], ["_limpar", "(limpar)"]]} />
+                <Selecao rotulo="Adicionar particularidade" name="lote_particularidade" vazio="— nenhuma —" opcoes={(parts ?? []).map((x) => [x.id, x.nome] as [string, string])} />
+                <Selecao rotulo="Remover particularidade" name="lote_remover_particularidade" vazio="— nenhuma —" opcoes={(parts ?? []).map((x) => [x.id, x.nome] as [string, string])} />
+                <Selecao rotulo="Mudar status" name="lote_status" vazio="— manter —" opcoes={STATUS_CLIENTE} />
+                <Selecao rotulo="Vincular obrigação" name="lote_obrigacao" vazio="— nenhuma —" opcoes={(obrigacoesDepto ?? []).map((o) => [o.id, o.nome] as [string, string])} />
+                <Selecao rotulo="Responsável do departamento…" name="lote_resp_depto" vazio="— nenhum —" opcoes={dep.lista.map((d) => [d.id, d.nome] as [string, string])} defaultValue={dep.id ?? ""} />
+                <Selecao rotulo="…passa a ser" name="lote_resp_usuario" vazio="— escolha —" opcoes={[["_sem", "— sem responsável —"], ...(usuarios ?? []).map((u) => [u.id, u.nome] as [string, string])]} />
               </div>
-              <Botao>Aplicar aos marcados</Botao>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                <Marcador rotulo="Aplicar as regras das obrigações ao novo perfil (vincula as que passam a valer e pausa as que deixam de valer)" name="lote_regras" defaultChecked />
+                <Botao>Aplicar aos marcados</Botao>
+              </div>
             </form>
           </Cartao>
         </div>

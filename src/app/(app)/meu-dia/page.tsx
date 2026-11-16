@@ -10,7 +10,9 @@ export const metadata = { title: "Meu dia" };
 
 const SAUDACAO = (h: number) => (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite");
 
-export default async function MeuDiaPage() {
+export default async function MeuDiaPage({ searchParams }: PageProps<"/meu-dia">) {
+  const sp = await searchParams;
+  const ver = sp.ver === "data" ? "data" : "empresa";
   const eu = await exigirUsuario();
   const dep = await departamentoAtivo();
   const filtro = idsDepartamento(dep);
@@ -59,6 +61,23 @@ export default async function MeuDiaPage() {
     { chave: "depois", titulo: "Mais adiante (até 30 dias)", cor: "bg-slate-300", itens: itens.filter((t) => t.estado === "aberta" && !t.pendencia && t.venc! > em7) },
   ];
   const semResponsavel = ((l ?? []) as Linha[]).map(paraItem);
+
+  // agrupamento por empresa: empresas com o vencimento mais urgente primeiro
+  const porEmpresa = new Map<string, { chave: string; nome: string; cliente_id: string | null; itens: typeof itens }>();
+  for (const t of itens) {
+    const chave = t.cliente_id ?? `interno:${t.empresa}`;
+    const g = porEmpresa.get(chave) ?? { chave, nome: t.empresa, cliente_id: t.cliente_id, itens: [] };
+    g.itens.push(t);
+    porEmpresa.set(chave, g);
+  }
+  const empresas = [...porEmpresa.values()]
+    .map((g) => ({
+      ...g,
+      itens: g.itens.sort((a, b) => Number(a.estado !== "aberta") - Number(b.estado !== "aberta") || (a.venc ?? "9").localeCompare(b.venc ?? "9")),
+      primeira: g.itens.filter((t) => t.estado === "aberta").map((t) => t.venc ?? "9").sort()[0] ?? "9",
+      atrasadas: g.itens.filter((t) => t.estado === "aberta" && !!t.venc && t.venc < hoje).length,
+    }))
+    .sort((a, b) => a.primeira.localeCompare(b.primeira) || a.nome.localeCompare(b.nome));
   const hora = Number(new Date().toLocaleString("en-US", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }));
   const abertas = itens.filter((t) => t.estado === "aberta").length;
 
@@ -92,7 +111,44 @@ export default async function MeuDiaPage() {
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="space-y-4">
-          {grupos
+          <div className="flex items-center gap-1.5 text-xs">
+            <span className="text-slate-500">Agrupar por:</span>
+            {[
+              ["empresa", "Empresa"],
+              ["data", "Data"],
+            ].map(([k, r]) => (
+              <Link
+                key={k}
+                href={k === "empresa" ? "/meu-dia" : "/meu-dia?ver=data"}
+                className={`rounded-full px-3 py-1 font-medium ring-1 ring-inset ${ver === k ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50"}`}
+              >
+                {r}
+              </Link>
+            ))}
+          </div>
+          {ver === "empresa" &&
+            empresas.map((g) => (
+              <section key={g.chave} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <header className="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5">
+                  {g.cliente_id ? (
+                    <Link href={`/empresas/${g.cliente_id}`} className="min-w-0 truncate text-sm font-semibold text-slate-800 hover:text-indigo-700">
+                      {g.nome}
+                    </Link>
+                  ) : (
+                    <h2 className="min-w-0 truncate text-sm font-semibold text-slate-800">{g.nome}</h2>
+                  )}
+                  <span className="rounded-full bg-slate-100 px-2 text-xs font-medium tabular-nums text-slate-600">{g.itens.length}</span>
+                  {g.atrasadas > 0 && <span className="text-xs font-medium text-red-600">{g.atrasadas} atrasada(s)</span>}
+                </header>
+                <ul className="divide-y divide-slate-100">
+                  {g.itens.map((t) => (
+                    <LinhaTarefa key={t.id} t={t} hoje={hoje} semEmpresa />
+                  ))}
+                </ul>
+              </section>
+            ))}
+          {ver === "data" &&
+            grupos
             .filter((g) => g.itens.length || g.chave === "hoje")
             .map((g) => (
               <section key={g.chave} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

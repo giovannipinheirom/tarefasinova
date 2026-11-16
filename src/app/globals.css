@@ -1,5 +1,7 @@
 @import "tailwindcss";
+@import "./tema-escuro.css";
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 }
+

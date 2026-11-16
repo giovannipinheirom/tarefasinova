@@ -214,3 +214,16 @@ export async function moverAtividade(obrigacaoId: string, atividadeId: string, d
   await Promise.all(l.map((a, k) => supabase.from("obrigacao_atividades").update({ ordem: k + 1 }).eq("id", a.id)));
   revalidatePath(`/obrigacoes/${obrigacaoId}`);
 }
+
+/** Apaga a obrigação e todas as tarefas dela (some do mapa de obrigações). */
+export async function excluirObrigacao(id: string, form: FormData) {
+  await exigirAdmin();
+  if (form.get("confirmar") !== "sim") falha(`/obrigacoes/${id}`, "Marque a confirmação para apagar a obrigação.");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("excluir_obrigacao", { p_obrigacao: id });
+  if (error) falha(`/obrigacoes/${id}`, mensagemErro(error));
+  revalidatePath("/obrigacoes");
+  revalidatePath("/fechamento");
+  revalidatePath("/tarefas");
+  redirect(`/obrigacoes?ok=${encodeURIComponent(`Obrigação apagada, junto com ${data ?? 0} tarefa(s).`)}`);
+}

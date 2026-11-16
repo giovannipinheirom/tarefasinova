@@ -45,8 +45,9 @@ export async function criarCliente(form: FormData) {
   const { data, error } = await supabase.from("clientes").insert(dados).select("id").single();
   if (error) falha("/clientes/novo", mensagemErro(error));
   await salvarParticularidades(data.id, form);
+  const regras = await aplicarRegras(data.id);
   revalidatePath("/clientes");
-  redirect(`/clientes/${data.id}?ok=${encodeURIComponent("Cliente cadastrado.")}`);
+  redirect(`/clientes/${data.id}?ok=${encodeURIComponent(`Cliente cadastrado.${regras}`)}`);
 }
 
 export async function salvarCliente(id: string, form: FormData) {
@@ -58,8 +59,18 @@ export async function salvarCliente(id: string, form: FormData) {
   const { error } = await supabase.from("clientes").update(dados).eq("id", id);
   if (error) falha(caminho, mensagemErro(error));
   await salvarParticularidades(id, form);
+  const regras = await aplicarRegras(id);
   revalidatePath("/clientes");
-  sucesso(caminho, "Cliente salvo.");
+  sucesso(caminho, `Cliente salvo.${regras}`);
+}
+
+/** Reaplica as regras das obrigações ao perfil da empresa e devolve um resumo para a mensagem. */
+async function aplicarRegras(clienteId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("sincronizar_obrigacoes_clientes", { p_clientes: [clienteId] });
+  const r = (Array.isArray(data) ? data[0] : data) as { vinculados: number; pausados: number } | null;
+  if (!r || (!r.vinculados && !r.pausados)) return "";
+  return ` Pelo perfil: ${r.vinculados} obrigação(ões) vinculada(s) e ${r.pausados} pausada(s).`;
 }
 
 async function salvarParticularidades(clienteId: string, form: FormData) {
@@ -76,16 +87,23 @@ export async function salvarResponsaveis(id: string, form: FormData) {
   await exigirAdmin();
   const caminho = `/clientes/${id}`;
   const supabase = await createClient();
-  const { data: deptos } = await supabase.from("departamentos").select("id");
-  const linhas = (deptos ?? [])
-    .map((d) => ({ cliente_id: id, departamento_id: d.id, usuario_id: texto(form, `resp_${d.id}`) }))
-    .filter((l): l is { cliente_id: string; departamento_id: string; usuario_id: string } => !!l.usuario_id);
-  await supabase.from("cliente_responsaveis").delete().eq("cliente_id", id);
-  if (linhas.length) {
-    const { error } = await supabase.from("cliente_responsaveis").insert(linhas);
+  const [{ data: deptos }, { data: atuais }] = await Promise.all([
+    supabase.from("departamentos").select("id"),
+    supabase.from("cliente_responsaveis").select("departamento_id, usuario_id").eq("cliente_id", id),
+  ]);
+  const antes = new Map((atuais ?? []).map((r) => [r.departamento_id, r.usuario_id]));
+  let tarefas = 0;
+  // mesma regra da tela Carteiras: quem assume a empresa assume as tarefas em aberto do departamento
+  for (const d of deptos ?? []) {
+    const novo = texto(form, `resp_${d.id}`);
+    if ((antes.get(d.id) ?? null) === novo) continue;
+    const { data, error } = await supabase.rpc("atribuir_carteira", { p_clientes: [id], p_departamento: d.id, p_usuario: novo });
     if (error) falha(caminho, mensagemErro(error));
+    const r = (Array.isArray(data) ? data[0] : data) as { tarefas: number } | null;
+    tarefas += r?.tarefas ?? 0;
   }
-  sucesso(caminho, "Responsáveis salvos.");
+  revalidatePath("/carteiras");
+  sucesso(caminho, `Responsáveis salvos${tarefas ? ` e ${tarefas} tarefa(s) em aberto repassadas` : ""}.`);
 }
 
 export async function adicionarContato(id: string, form: FormData) {
@@ -216,6 +234,18 @@ export async function editarEmLote(voltar: string, form: FormData) {
     if (error) falha(voltar, mensagemErro(error));
     feitos.push("status");
   }
+  const tipo = texto(form, "lote_tipo");
+  if (tipo) {
+    const { error } = await supabase.from("clientes").update({ tipo_cliente: tipo === "_limpar" ? null : tipo }).in("id", ids);
+    if (error) falha(voltar, mensagemErro(error));
+    feitos.push("tipo");
+  }
+  const tirar = texto(form, "lote_remover_particularidade");
+  if (tirar) {
+    const { error } = await supabase.from("cliente_particularidades").delete().in("cliente_id", ids).eq("particularidade_id", tirar);
+    if (error) falha(voltar, mensagemErro(error));
+    feitos.push("particularidade removida");
+  }
   const part = texto(form, "lote_particularidade");
   if (part) {
     const { error } = await supabase
@@ -227,13 +257,15 @@ export async function editarEmLote(voltar: string, form: FormData) {
   const deptoResp = texto(form, "lote_resp_depto");
   const usuarioResp = texto(form, "lote_resp_usuario");
   if (deptoResp && usuarioResp) {
-    const { error } = await supabase
-      .from("cliente_responsaveis")
-      .upsert(ids.map((cliente_id) => ({ cliente_id, departamento_id: deptoResp, usuario_id: usuarioResp })), {
-        onConflict: "cliente_id,departamento_id",
-      });
+    // mesma regra da tela Carteiras: o responsável também assume as tarefas em aberto
+    const { data, error } = await supabase.rpc("atribuir_carteira", {
+      p_clientes: ids,
+      p_departamento: deptoResp,
+      p_usuario: usuarioResp === "_sem" ? null : usuarioResp,
+    });
     if (error) falha(voltar, mensagemErro(error));
-    feitos.push("responsável");
+    const r = (Array.isArray(data) ? data[0] : data) as { tarefas: number } | null;
+    feitos.push(`responsável (${r?.tarefas ?? 0} tarefa(s) repassadas)`);
   }
   const obrigacao = texto(form, "lote_obrigacao");
   if (obrigacao) {
@@ -245,21 +277,11 @@ export async function editarEmLote(voltar: string, form: FormData) {
     if (error) falha(voltar, mensagemErro(error));
     feitos.push("obrigação");
   }
-  if (form.get("lote_sugeridas") === "on") {
-    let total = 0;
-    for (const id of ids) {
-      const { data: sug } = await supabase.rpc("obrigacoes_sugeridas", { p_cliente: id });
-      const lista = ((sug ?? []) as string[]).map(String);
-      if (!lista.length) continue;
-      await supabase
-        .from("cliente_obrigacoes")
-        .upsert(lista.map((o) => ({ cliente_id: id, obrigacao_id: o, ativa: true })), {
-          onConflict: "cliente_id,obrigacao_id",
-          ignoreDuplicates: true,
-        });
-      total += lista.length;
-    }
-    feitos.push(`${total} obrigação(ões) sugerida(s)`);
+  if (form.get("lote_regras") === "on") {
+    const { data, error } = await supabase.rpc("sincronizar_obrigacoes_clientes", { p_clientes: ids });
+    if (error) falha(voltar, mensagemErro(error));
+    const r = (Array.isArray(data) ? data[0] : data) as { vinculados: number; pausados: number } | null;
+    feitos.push(`regras aplicadas (${r?.vinculados ?? 0} obrigação(ões) vinculadas, ${r?.pausados ?? 0} pausadas)`);
   }
   if (!feitos.length) falha(voltar, "Escolha o que aplicar aos clientes marcados.");
   revalidatePath("/clientes");

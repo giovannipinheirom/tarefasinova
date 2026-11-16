@@ -8,6 +8,7 @@ export type UsuarioAtual = {
   email: string;
   admin: boolean;
   ativo: boolean;
+  trocar_senha: boolean;
 };
 
 /** Usuário logado (uma consulta por requisição). */
@@ -18,7 +19,7 @@ export const usuarioAtual = cache(async (): Promise<UsuarioAtual | null> => {
   if (!id) return null;
   const { data } = await supabase
     .from("usuarios")
-    .select("id, nome, email, admin, ativo")
+    .select("id, nome, email, admin, ativo, trocar_senha")
     .eq("id", id)
     .maybeSingle();
   return data;

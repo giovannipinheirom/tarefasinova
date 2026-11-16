@@ -43,6 +43,15 @@ export function QuadroCarteiras({ departamentoId, pessoas, empresas }: { departa
     });
   }
 
+  const visiveis = colunas.flatMap((c) => daColuna(c.id).map((e) => e.cliente_id));
+  const todasMarcadas = visiveis.length > 0 && visiveis.every((i) => sel.has(i));
+  const marcarVarias = (ids: string[], marcar: boolean) =>
+    setSel((s) => {
+      const n = new Set(s);
+      ids.forEach((i) => (marcar ? n.add(i) : n.delete(i)));
+      return n;
+    });
+
   const alternar = (id: string) =>
     setSel((s) => {
       const n = new Set(s);
@@ -60,6 +69,15 @@ export function QuadroCarteiras({ departamentoId, pessoas, empresas }: { departa
           placeholder="Buscar empresa…"
           className="w-64 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm shadow-sm outline-none focus:border-indigo-500"
         />
+        <label className="flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700">
+          <input
+            type="checkbox"
+            checked={todasMarcadas}
+            onChange={(e) => marcarVarias(visiveis, e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+          />
+          Marcar todas{busca ? " da busca" : ""} ({visiveis.length})
+        </label>
         <p className="text-xs text-slate-500">Arraste uma empresa para outra pessoa, ou marque várias e use “Mover para”.</p>
         {sel.size > 0 && (
           <div className="ml-auto flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5">
@@ -116,6 +134,15 @@ export function QuadroCarteiras({ departamentoId, pessoas, empresas }: { departa
             >
               <header className="px-2 pb-2 pt-1">
                 <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={emps.length > 0 && emps.every((e) => sel.has(e.cliente_id))}
+                    disabled={!emps.length}
+                    onChange={(ev) => marcarVarias(emps.map((e) => e.cliente_id), ev.target.checked)}
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                    aria-label={`Marcar todas de ${c.nome}`}
+                    title="Marcar todas desta coluna"
+                  />
                   <h2 className={`truncate text-sm font-semibold ${c.id === SEM ? "text-amber-800" : "text-slate-800"}`}>{c.nome}</h2>
                   <span className="ml-auto rounded-full bg-white px-2 text-xs font-medium tabular-nums text-slate-600">{emps.length}</span>
                 </div>

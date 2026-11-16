@@ -25,21 +25,21 @@ function dataCurta(iso: string) {
   return `${d}/${m}`;
 }
 
-/** Estado geral da empresa: define a cor da faixa lateral e o selo. */
+/** Estado geral da empresa (só o texto do selo, sem cores de alerta). */
 function estado(e: ResumoEmpresa) {
-  if (e.atrasadas > 0) return { faixa: "bg-red-500", selo: "bg-red-50 text-red-700 ring-red-200", rotulo: "Com atraso" };
-  if (e.hoje > 0) return { faixa: "bg-amber-400", selo: "bg-amber-50 text-amber-800 ring-amber-200", rotulo: "Vence hoje" };
-  if (e.semana > 0) return { faixa: "bg-sky-500", selo: "bg-sky-50 text-sky-700 ring-sky-200", rotulo: "Esta semana" };
-  return { faixa: "bg-emerald-500", selo: "bg-emerald-50 text-emerald-700 ring-emerald-200", rotulo: "Em dia" };
+  if (e.atrasadas > 0) return "Com atraso";
+  if (e.hoje > 0) return "Vence hoje";
+  if (e.semana > 0) return "Esta semana";
+  return "Em dia";
 }
 
 export function CardEmpresa({ e, hoje }: { e: ResumoEmpresa; hoje: string }) {
   const est = estado(e);
   const pct = e.mes_total ? Math.round((e.mes_feitas / e.mes_total) * 100) : null;
   const numeros = [
-    { rotulo: "Atrasadas", valor: e.atrasadas, cor: e.atrasadas ? "text-red-600" : "text-slate-300" },
-    { rotulo: "Hoje", valor: e.hoje, cor: e.hoje ? "text-amber-600" : "text-slate-300" },
-    { rotulo: "7 dias", valor: e.semana, cor: e.semana ? "text-sky-600" : "text-slate-300" },
+    { rotulo: "Atrasadas", valor: e.atrasadas, cor: e.atrasadas ? "text-slate-800" : "text-slate-300" },
+    { rotulo: "Hoje", valor: e.hoje, cor: e.hoje ? "text-slate-800" : "text-slate-300" },
+    { rotulo: "7 dias", valor: e.semana, cor: e.semana ? "text-slate-800" : "text-slate-300" },
     { rotulo: "Em aberto", valor: e.abertas, cor: e.abertas ? "text-slate-800" : "text-slate-300" },
   ];
 
@@ -48,8 +48,6 @@ export function CardEmpresa({ e, hoje }: { e: ResumoEmpresa; hoje: string }) {
       href={`/empresas/${e.cliente_id}`}
       className="group relative flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-md"
     >
-      <span className={`absolute inset-y-0 left-0 w-1 ${est.faixa}`} aria-hidden />
-
       {/* Cabeçalho */}
       <div className="flex items-start gap-3 px-5 pb-3 pt-4">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-sm font-semibold text-indigo-700">
@@ -61,7 +59,7 @@ export function CardEmpresa({ e, hoje }: { e: ResumoEmpresa; hoje: string }) {
           </p>
           <p className="truncate text-xs text-slate-500">{e.regime ? REGIMES[e.regime] ?? e.regime : "Regime não definido"}</p>
         </div>
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${est.selo}`}>{est.rotulo}</span>
+        <span className="shrink-0 rounded-full bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-600 ring-1 ring-inset ring-slate-200">{est}</span>
       </div>
 
       {/* Números */}
@@ -90,18 +88,13 @@ export function CardEmpresa({ e, hoje }: { e: ResumoEmpresa; hoje: string }) {
         {e.proximas.length ? (
           <ul className="space-y-1.5">
             {e.proximas.map((t) => {
-              const atrasada = t.venc < hoje;
-              const deHoje = t.venc === hoje;
               return (
                 <li key={t.id} className="flex items-center gap-2 text-xs">
-                  <span
-                    className={`h-1.5 w-1.5 shrink-0 rounded-full ${atrasada ? "bg-red-500" : deHoje ? "bg-amber-400" : "bg-slate-300"}`}
-                    aria-hidden
-                  />
+                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-slate-300" aria-hidden />
                   <span className="min-w-0 flex-1 truncate text-slate-700" title={t.assunto}>
                     {t.assunto}
                   </span>
-                  <span className={`shrink-0 tabular-nums ${atrasada ? "font-medium text-red-600" : deHoje ? "font-medium text-amber-700" : "text-slate-400"}`}>
+                  <span className={`shrink-0 tabular-nums ${t.venc <= hoje ? "font-medium text-slate-700" : "text-slate-400"}`}>
                     {dataCurta(t.venc)}
                   </span>
                 </li>
@@ -109,7 +102,7 @@ export function CardEmpresa({ e, hoje }: { e: ResumoEmpresa; hoje: string }) {
             })}
           </ul>
         ) : (
-          <p className="text-xs text-emerald-700">Nenhuma tarefa em aberto 🎉</p>
+          <p className="text-xs text-slate-500">Nenhuma tarefa em aberto</p>
         )}
       </div>
     </Link>

@@ -1,12 +1,15 @@
+import { redirect } from "next/navigation";
 import { MenuLateral } from "@/components/menu-lateral";
 import { exigirUsuario } from "@/lib/sessao";
 import { sair } from "@/app/login/actions";
 import { departamentoAtivo } from "@/lib/departamento";
 import { SeletorDepartamento } from "@/components/seletor-departamento";
 import { BuscaGlobal } from "@/components/busca-global";
+import { AlternarTema } from "@/components/alternar-tema";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const u = await exigirUsuario();
+  if (u.trocar_senha) redirect("/trocar-senha");
 
   if (!u.ativo) {
     return (
@@ -46,9 +49,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="hidden border-t border-slate-100 px-4 py-3 text-xs text-slate-500 md:block">
           <p className="truncate font-medium text-slate-700">{u.nome}</p>
           <p className="truncate">{u.admin ? "Administrador" : "Equipe"}</p>
-          <form action={sair}>
-            <button className="mt-1 text-indigo-600 hover:underline">Sair</button>
-          </form>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            <form action={sair}>
+              <button className="text-indigo-600 hover:underline">Sair</button>
+            </form>
+            <AlternarTema />
+          </div>
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 md:px-8">{children}</main>

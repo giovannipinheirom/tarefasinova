@@ -21,7 +21,7 @@ export type ItemDia = {
 
 const ddmm = (iso: string | null) => (iso ? iso.slice(8, 10) + "/" + iso.slice(5, 7) : "—");
 
-export function LinhaTarefa({ t, hoje, modo = "minha" }: { t: ItemDia; hoje: string; modo?: "minha" | "livre" }) {
+export function LinhaTarefa({ t, hoje, modo = "minha", semEmpresa = false }: { t: ItemDia; hoje: string; modo?: "minha" | "livre"; semEmpresa?: boolean }) {
   const router = useRouter();
   const [pendente, iniciar] = useTransition();
   const [editando, setEditando] = useState(false);
@@ -81,7 +81,8 @@ export function LinhaTarefa({ t, hoje, modo = "minha" }: { t: ItemDia; hoje: str
         <Link href={`/tarefas/${t.id}`} className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-slate-800 group-hover:text-indigo-700">{t.assunto}</span>
           <span className="block truncate text-xs text-slate-500">
-            {t.empresa}
+            {semEmpresa ? t.depto : t.empresa}
+            {t.estado === "concluida" && <span className="text-violet-700"> · em revisão</span>}
             {t.pendencia && <span className="text-amber-700"> · aguardando: {t.pendencia}</span>}
           </span>
         </Link>

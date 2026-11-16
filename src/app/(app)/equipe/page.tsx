@@ -4,7 +4,7 @@ import { exigirUsuario } from "@/lib/sessao";
 import { corDepartamento } from "@/lib/cores";
 import { dataHora } from "@/lib/formato";
 import { Aviso, Botao, Cabecalho, Campo, Cartao, Marcador, Selecao } from "@/components/ui";
-import { alternarDepartamento, convidarUsuario, criarCargo, criarDepartamento, definirSupervisor, liberarUsuario } from "./actions";
+import { alternarDepartamento, criarAcesso, criarCargo, criarDepartamento, definirSupervisor, liberarUsuario } from "./actions";
 
 export const metadata = { title: "Equipe" };
 
@@ -290,11 +290,12 @@ export default async function EquipePage({ searchParams }: PageProps<"/equipe">)
           </Cartao>
 
           <div className="space-y-6">
-            <Cartao titulo="Convidar pessoa">
-              <form action={convidarUsuario} className="space-y-3">
+            <Cartao titulo="Criar acesso">
+              <form action={criarAcesso} className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Campo rotulo="Nome" name="nome" required />
-                  <Campo rotulo="E-mail" name="email" type="email" required />
+                  <Campo rotulo="E-mail (login)" name="email" type="email" required autoComplete="off" />
+                  <Campo rotulo="Senha provisória" name="senha" type="text" minLength={6} required autoComplete="new-password" dica="Mínimo 6 caracteres. A pessoa troca no 1º acesso." />
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1">
                   {deptosAtivos.map((d) => (
@@ -302,8 +303,8 @@ export default async function EquipePage({ searchParams }: PageProps<"/equipe">)
                   ))}
                 </div>
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs text-slate-500">A pessoa recebe um e-mail para criar a senha e já entra liberada.</p>
-                  <Botao>Enviar convite</Botao>
+                  <Marcador rotulo="Administrador" name="admin" />
+                  <Botao>Criar acesso</Botao>
                 </div>
               </form>
             </Cartao>
