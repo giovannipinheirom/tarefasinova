@@ -30,8 +30,11 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     <div className="flex min-h-screen flex-col md:flex-row">
       <aside className="flex flex-col border-b border-slate-200 bg-white md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-b-0 md:border-r">
         <div className="flex items-center gap-2 px-4 pb-3 pt-4">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">R</div>
-          <span className="text-sm font-semibold">Rotina do Escritório</span>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/simbolo-inova.png" alt="" width={32} height={32} className="h-8 w-8" />
+          <span className="text-sm font-semibold">
+            <span className="text-[#5a6bb2]">Tarefas</span> <span className="text-[#8e2381]">Inova</span>
+          </span>
         </div>
         <div className="space-y-2.5 px-3 pb-3">
           <BuscaGlobal />

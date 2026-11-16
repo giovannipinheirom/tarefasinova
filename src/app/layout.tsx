@@ -5,7 +5,7 @@ import "./globals.css";
 const fonte = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Rotina do Escritório", template: "%s · Rotina do Escritório" },
+  title: { default: "Tarefas Inova", template: "%s · Tarefas Inova" },
   description: "Obrigações, tarefas e clientes do escritório contábil",
 };
 

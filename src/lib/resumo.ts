@@ -44,7 +44,7 @@ async function enviarEmail(para: string, assunto: string, html: string) {
     method: "POST",
     headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      from: process.env.RESUMO_REMETENTE || "Rotina do Escritório <onboarding@resend.dev>",
+      from: process.env.RESUMO_REMETENTE || "Tarefas Inova <onboarding@resend.dev>",
       to: [para],
       subject: assunto,
       html,

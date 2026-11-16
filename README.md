@@ -1,4 +1,4 @@
-# Rotina do Escritório
+# Tarefas Inova
 
 Sistema interno do escritório contábil: obrigações, tarefas recorrentes por cliente, equipe e
 departamentos. Modelo de dados e decisões em [`docs/modelo-de-dados.md`](docs/modelo-de-dados.md).

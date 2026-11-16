@@ -11,10 +11,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
     <main className="flex min-h-screen items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-lg font-bold text-white">
-            R
-          </div>
-          <h1 className="text-lg font-semibold">Rotina do Escritório</h1>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-inova-recortado.png" alt="Inova com Valor" width={552} height={292} className="mx-auto mb-4 h-24 w-auto" />
+          <h1 className="text-lg font-semibold">Tarefas Inova</h1>
           <p className="text-sm text-slate-500">{cadastro ? "Criar conta da equipe" : "Entre com sua conta"}</p>
         </div>
         <Aviso erro={sp.erro} ok={sp.ok} />
