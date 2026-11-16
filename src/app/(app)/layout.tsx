@@ -3,6 +3,7 @@ import { exigirUsuario } from "@/lib/sessao";
 import { sair } from "@/app/login/actions";
 import { departamentoAtivo } from "@/lib/departamento";
 import { SeletorDepartamento } from "@/components/seletor-departamento";
+import { BuscaGlobal } from "@/components/busca-global";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const u = await exigirUsuario();
@@ -27,20 +28,19 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
-      <aside className="border-b border-slate-200 bg-white md:sticky md:top-0 md:h-screen md:w-56 md:shrink-0 md:border-b-0 md:border-r">
-        <div className="flex items-center justify-between gap-2 px-4 py-4 md:block">
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">R</div>
-            <span className="text-sm font-semibold">Rotina do Escritório</span>
-          </div>
+      <aside className="flex flex-col border-b border-slate-200 bg-white md:sticky md:top-0 md:h-screen md:w-60 md:shrink-0 md:border-b-0 md:border-r">
+        <div className="flex items-center gap-2 px-4 pb-3 pt-4">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">R</div>
+          <span className="text-sm font-semibold">Rotina do Escritório</span>
         </div>
-        <div className="px-3 pb-3">
+        <div className="space-y-2.5 px-3 pb-3">
+          <BuscaGlobal />
           <SeletorDepartamento lista={depto.lista} atual={depto.id} admin={u.admin} />
         </div>
-        <div className="px-3 pb-3 md:pb-0">
-          <MenuLateral />
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+          <MenuLateral admin={u.admin} />
         </div>
-        <div className="hidden border-t border-slate-100 px-4 py-3 text-xs text-slate-500 md:absolute md:bottom-0 md:block md:w-56">
+        <div className="hidden border-t border-slate-100 px-4 py-3 text-xs text-slate-500 md:block">
           <p className="truncate font-medium text-slate-700">{u.nome}</p>
           <p className="truncate">{u.admin ? "Administrador" : "Equipe"}</p>
           <form action={sair}>

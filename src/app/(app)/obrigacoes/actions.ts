@@ -99,3 +99,34 @@ export async function aplicarRegras() {
   revalidatePath("/obrigacoes");
   sucesso("/obrigacoes", `${data ?? 0} vínculo(s) cliente × obrigação criados pelas regras.`);
 }
+
+/** Tela de conferência: salva a regra de vencimento e (opcionalmente) marca como conferida. */
+export async function salvarRegraConferencia(id: string, voltar: string, form: FormData) {
+  const eu = await exigirAdmin();
+  const supabase = await createClient();
+  const conferir = form.get("_conferir") === "1";
+  const { error } = await supabase
+    .from("obrigacoes")
+    .update({
+      dia_vencimento: numero(form, "dia_vencimento") ?? 20,
+      tipo_dia: texto(form, "tipo_dia") ?? "corrido",
+      meses_apos_competencia: numero(form, "meses_apos_competencia") ?? 1,
+      ajuste_dia_nao_util: texto(form, "ajuste_dia_nao_util") ?? "antecipar",
+      dias_meta_antes: numero(form, "dias_meta_antes") ?? 0,
+      dias_acao_antes: numero(form, "dias_acao_antes") ?? 0,
+      gera_multa: marcado(form, "gera_multa"),
+      ...(conferir ? { conferida_em: new Date().toISOString(), conferida_por: eu.id } : {}),
+    })
+    .eq("id", id);
+  if (error) falha(voltar, mensagemErro(error));
+  revalidatePath("/obrigacoes/conferencia");
+  redirect(`${voltar}${voltar.includes("?") ? "&" : "?"}ok=${encodeURIComponent(conferir ? "Regra salva e marcada como conferida." : "Regra salva.")}#o-${id}`);
+}
+
+export async function desmarcarConferida(id: string, voltar: string) {
+  await exigirAdmin();
+  const supabase = await createClient();
+  await supabase.from("obrigacoes").update({ conferida_em: null, conferida_por: null }).eq("id", id);
+  revalidatePath("/obrigacoes/conferencia");
+  redirect(`${voltar}#o-${id}`);
+}

@@ -6,6 +6,7 @@ import { SeloSituacao } from "@/components/selo-situacao";
 import { situacaoDe } from "@/lib/dominio";
 import { competencia, data, hojeISO, somarDias, um } from "@/lib/formato";
 import { gerarTarefas } from "./actions";
+import { BarraLote, MarcarTodasTarefas } from "./barra-lote";
 import { departamentoAtivo, idsDepartamento } from "@/lib/departamento";
 
 export const metadata = { title: "Tarefas" };
@@ -135,11 +136,14 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
       </form>
 
       {tarefas?.length ? (
-        <Tabela cabecalhos={["#", "Tarefa", "Cliente", "Competência", "Meta", "Vencimento", "Responsável", "Situação"]}>
+        <Tabela cabecalhos={[<MarcarTodasTarefas key="todas" />, "#", "Tarefa", "Cliente", "Competência", "Meta", "Vencimento", "Responsável", "Situação"]}>
           {tarefas.map((t) => {
             const cli = um(t.clientes);
             return (
               <tr key={t.id} className="hover:bg-slate-50">
+                <Celula>
+                  <input type="checkbox" data-lote="tarefas" value={t.id} className="h-4 w-4 rounded border-slate-300 text-indigo-600" aria-label={`Selecionar ${t.assunto}`} />
+                </Celula>
                 <Celula className="text-xs text-slate-400">{t.numero}</Celula>
                 <Celula>
                   <Link href={`/tarefas/${t.id}`} className="font-medium text-indigo-700 hover:underline">{t.assunto}</Link>
@@ -167,6 +171,7 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
       ) : (
         <Vazio>Nenhuma tarefa com esses filtros.</Vazio>
       )}
+      <BarraLote usuarios={(usuarios ?? []).map((u) => ({ id: u.id, nome: u.nome }))} />
     </>
   );
 }

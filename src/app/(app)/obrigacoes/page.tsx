@@ -44,6 +44,7 @@ export default async function ObrigacoesPage({ searchParams }: PageProps<"/obrig
                   Aplicar regras aos clientes
                 </Botao>
               </form>
+              <LinkBotao href="/obrigacoes/conferencia" variante="secundario">Conferir regras</LinkBotao>
               <LinkBotao href="/obrigacoes/nova">Nova obrigação</LinkBotao>
             </>
           )

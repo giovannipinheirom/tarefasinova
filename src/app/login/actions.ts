@@ -11,7 +11,7 @@ export async function entrar(form: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
   if (error) redirect("/login?erro=" + encodeURIComponent("E-mail ou senha inválidos."));
-  redirect("/");
+  redirect("/meu-dia");
 }
 
 export async function criarConta(form: FormData) {
