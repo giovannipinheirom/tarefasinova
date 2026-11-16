@@ -115,7 +115,15 @@ export default async function FechamentoPage({ searchParams }: PageProps<"/fecha
 
       {aba !== "geral" && !deptoId && <Vazio>Escolha um departamento acima para ver o {aba === "mapa" ? "mapa" : "kanban"}.</Vazio>}
 
-      {aba === "mapa" && deptoId && <AbaMapa supabase={supabase} competencia={competencia} deptoId={deptoId} hoje={hoje} />}
+      {aba === "mapa" && deptoId && (
+        <AbaMapa
+          supabase={supabase}
+          competencia={competencia}
+          deptoId={deptoId}
+          deptoNome={dep.lista.find((d) => d.id === deptoId)?.nome ?? ""}
+          hoje={hoje}
+        />
+      )}
 
       {aba === "kanban" && deptoId && <AbaKanban supabase={supabase} competencia={competencia} deptoId={deptoId} hoje={hoje} />}
 
@@ -238,7 +246,22 @@ async function VisaoGeral({
 }
 
 /* ---------------- Mapa empresa × obrigação ---------------- */
-async function AbaMapa({ supabase, competencia, deptoId, hoje }: { supabase: Awaited<ReturnType<typeof createClient>>; competencia: string; deptoId: string; hoje: string }) {
+/** Obrigações que ficam sempre nas primeiras colunas do mapa, por departamento. */
+const FIXAS: Record<string, string[]> = { fiscal: ["notas recebidas", "giss online"] };
+
+async function AbaMapa({
+  supabase,
+  competencia,
+  deptoId,
+  deptoNome,
+  hoje,
+}: {
+  supabase: Awaited<ReturnType<typeof createClient>>;
+  competencia: string;
+  deptoId: string;
+  deptoNome: string;
+  hoje: string;
+}) {
   let tarefas: TarefaFechamento[];
   try {
     tarefas = await tarefasDaCompetencia(supabase, competencia, deptoId);
@@ -247,15 +270,16 @@ async function AbaMapa({ supabase, competencia, deptoId, hoje }: { supabase: Awa
   }
   if (!tarefas.length) return <Vazio>Nenhuma tarefa deste departamento nesta competência.</Vazio>;
 
-  const colunasMap = new Map<string, ColunaMapa & { n: number }>();
+  const colunasMap = new Map<string, ColunaMapa & { n: number; vencs: Record<string, number> }>();
   const linhasMap = new Map<string, LinhaMapa>();
   for (const t of tarefas) {
     if (!t.cliente_id) continue;
     const col = t.obrigacao_id ?? `assunto:${t.assunto}`;
     const o = um(t.obrigacoes);
     const nome = o?.nome ?? t.assunto;
-    const c = colunasMap.get(col) ?? { id: col, nome, curto: (o?.sigla || nome).replace(/\s+/g, " ").slice(0, 28), n: 0 };
+    const c = colunasMap.get(col) ?? { id: col, nome, curto: nome.replace(/\s+/g, " ").slice(0, 30), venc: null, fixa: false, n: 0, vencs: {} };
     c.n++;
+    if (t.data_vencimento) c.vencs[t.data_vencimento] = (c.vencs[t.data_vencimento] ?? 0) + 1;
     colunasMap.set(col, c);
     const l = linhasMap.get(t.cliente_id) ?? { cliente_id: t.cliente_id, nome: nomeCliente(t), celulas: {}, feitas: 0, total: 0 };
     // se houver duas tarefas da mesma obrigação (cotas), mostra a mais urgente em aberto
@@ -267,10 +291,25 @@ async function AbaMapa({ supabase, competencia, deptoId, hoje }: { supabase: Awa
     if (FEITA.has(t.estado)) l.feitas++;
     linhasMap.set(t.cliente_id, l);
   }
-  const colunas = [...colunasMap.values()].sort((a, b) => b.n - a.n || a.nome.localeCompare(b.nome));
+  // vencimento da coluna = data mais comum entre as tarefas dela; fixas do departamento vêm primeiro
+  const fixas = FIXAS[deptoNome.toLowerCase().replace(/\s*\(.*\)$/, "")] ?? [];
+  for (const c of colunasMap.values()) {
+    c.venc = Object.entries(c.vencs).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
+    c.fixa = fixas.includes(c.nome.toLowerCase());
+  }
+  const pos = (c: ColunaMapa) => (c.fixa ? fixas.indexOf(c.nome.toLowerCase()) : 99);
+  const colunas = [...colunasMap.values()].sort(
+    (a, b) => pos(a) - pos(b) || (a.venc ?? "9").localeCompare(b.venc ?? "9") || b.n - a.n || a.nome.localeCompare(b.nome),
+  );
   const linhas = [...linhasMap.values()].sort((a, b) => a.feitas / a.total - b.feitas / b.total || a.nome.localeCompare(b.nome));
 
-  return <MapaObrigacoes colunas={colunas.map(({ id, nome, curto }) => ({ id, nome, curto }))} linhas={linhas} hoje={hoje} />;
+  return (
+    <MapaObrigacoes
+      colunas={colunas.map(({ id, nome, curto, venc, fixa }) => ({ id, nome, curto, venc, fixa }))}
+      linhas={linhas}
+      hoje={hoje}
+    />
+  );
 }
 
 /* ---------------- Kanban automático de empresas ---------------- */

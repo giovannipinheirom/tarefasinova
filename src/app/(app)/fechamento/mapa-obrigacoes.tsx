@@ -1,15 +1,17 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { concluirLote, dispensarLote, reabrirLote } from "./actions";
 
 export type Celula = { id: string; estado: string; venc: string | null; assunto: string; pendencia: string | null };
 export type LinhaMapa = { cliente_id: string; nome: string; celulas: Record<string, Celula>; feitas: number; total: number };
-export type ColunaMapa = { id: string; nome: string; curto: string };
+/** venc = data de vencimento mais comum da obrigação; fixa = sempre nas primeiras colunas. */
+export type ColunaMapa = { id: string; nome: string; curto: string; venc: string | null; fixa: boolean };
 
 const FEITA = new Set(["concluida", "finalizada", "dispensada"]);
+const ddmm = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "—");
 
 function visual(c: Celula, hoje: string) {
   if (c.estado === "finalizada") return { simbolo: "✓", cls: "bg-emerald-100 text-emerald-700", rotulo: "Finalizada" };
@@ -31,32 +33,51 @@ const LEGENDA = [
 
 export function MapaObrigacoes({ colunas, linhas, hoje }: { colunas: ColunaMapa[]; linhas: LinhaMapa[]; hoje: string }) {
   const router = useRouter();
+  const caixa = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [busca, setBusca] = useState("");
   const [soPendentes, setSoPendentes] = useState(false);
+  const [soColunasAbertas, setSoColunasAbertas] = useState(false);
+  const [datas, setDatas] = useState<Set<string>>(new Set()); // vencimentos escolhidos (vazio = todos)
   const [justificativa, setJustificativa] = useState("Sem movimento");
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [pendente, iniciar] = useTransition();
 
-  const visiveis = useMemo(
-    () =>
-      linhas.filter(
-        (l) => l.nome.toLowerCase().includes(busca.toLowerCase()) && (!soPendentes || l.feitas < l.total),
-      ),
+  // datas de vencimento disponíveis (das colunas não fixas), com quantas obrigações cada
+  const opcoesData = useMemo(() => {
+    const m = new Map<string, number>();
+    colunas.filter((c) => !c.fixa).forEach((c) => m.set(c.venc ?? "", (m.get(c.venc ?? "") ?? 0) + 1));
+    return [...m.entries()].sort((a, b) => (a[0] || "9").localeCompare(b[0] || "9"));
+  }, [colunas]);
+
+  const linhasVisiveis = useMemo(
+    () => linhas.filter((l) => l.nome.toLowerCase().includes(busca.toLowerCase()) && (!soPendentes || l.feitas < l.total)),
     [linhas, busca, soPendentes],
+  );
+
+  const colunasVisiveis = useMemo(
+    () =>
+      colunas.filter((c) => {
+        if (!c.fixa && datas.size && !datas.has(c.venc ?? "")) return false;
+        if (soColunasAbertas && !linhasVisiveis.some((l) => l.celulas[c.id] && !FEITA.has(l.celulas[c.id].estado))) return false;
+        return true;
+      }),
+    [colunas, datas, soColunasAbertas, linhasVisiveis],
   );
 
   const alternar = (ids: string[]) =>
     setSel((s) => {
       const n = new Set(s);
-      const todosMarcados = ids.every((i) => n.has(i));
+      const todosMarcados = ids.length > 0 && ids.every((i) => n.has(i));
       ids.forEach((i) => (todosMarcados ? n.delete(i) : n.add(i)));
       return n;
     });
   const abertasDaColuna = (col: string) =>
-    visiveis.map((l) => l.celulas[col]).filter((c): c is Celula => !!c && !FEITA.has(c.estado)).map((c) => c.id);
+    linhasVisiveis.map((l) => l.celulas[col]).filter((c): c is Celula => !!c && !FEITA.has(c.estado)).map((c) => c.id);
   const abertasDaLinha = (l: LinhaMapa) =>
-    Object.values(l.celulas).filter((c) => !FEITA.has(c.estado)).map((c) => c.id);
+    colunasVisiveis.map((c) => l.celulas[c.id]).filter((c): c is Celula => !!c && !FEITA.has(c.estado)).map((c) => c.id);
+
+  const rolar = (dx: number) => caixa.current?.scrollBy({ left: dx, behavior: "smooth" });
 
   function executar(acao: "concluir" | "dispensar" | "reabrir") {
     const lista = [...sel];
@@ -71,9 +92,15 @@ export function MapaObrigacoes({ colunas, linhas, hoje }: { colunas: ColunaMapa[
     });
   }
 
+  const chip = (ativo: boolean) =>
+    `rounded-full px-3 py-1 text-xs font-medium ring-1 ring-inset transition ${
+      ativo ? "bg-indigo-600 text-white ring-indigo-600" : "bg-white text-slate-600 ring-slate-200 hover:bg-slate-50"
+    }`;
+
   return (
     <div className="pb-24">
-      <div className="mb-3 flex flex-wrap items-center gap-3">
+      {/* Linha 1: busca e filtros */}
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
         <input
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
@@ -84,6 +111,15 @@ export function MapaObrigacoes({ colunas, linhas, hoje }: { colunas: ColunaMapa[
           <input type="checkbox" checked={soPendentes} onChange={(e) => setSoPendentes(e.target.checked)} className="h-4 w-4 rounded border-slate-300 text-indigo-600" />
           Só empresas com pendências
         </label>
+        <label className="flex items-center gap-2 text-sm text-slate-600">
+          <input
+            type="checkbox"
+            checked={soColunasAbertas}
+            onChange={(e) => setSoColunasAbertas(e.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+          />
+          Esconder obrigações já resolvidas
+        </label>
         <div className="ml-auto flex flex-wrap gap-2.5 text-xs text-slate-500">
           {LEGENDA.map(([s, c, r]) => (
             <span key={r} className="flex items-center gap-1">
@@ -93,36 +129,97 @@ export function MapaObrigacoes({ colunas, linhas, hoje }: { colunas: ColunaMapa[
           ))}
         </div>
       </div>
-      <p className="mb-3 text-xs text-slate-500">
-        Clique nas células para selecionar. Clique no nome da obrigação ou da empresa para selecionar tudo que está em aberto nela.
+
+      {/* Linha 2: filtro por data de vencimento */}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs font-medium text-slate-500">Vencimento:</span>
+        <button type="button" onClick={() => setDatas(new Set())} className={chip(datas.size === 0)}>
+          Todos
+        </button>
+        {opcoesData.map(([d, n]) => (
+          <button
+            key={d || "sem"}
+            type="button"
+            onClick={() =>
+              setDatas((s) => {
+                const x = new Set(s);
+                if (x.has(d)) x.delete(d);
+                else x.add(d);
+                return x;
+              })
+            }
+            className={chip(datas.has(d))}
+            title={`${n} obrigação(ões) vencendo em ${ddmm(d || null)}`}
+          >
+            {d ? ddmm(d) : "sem data"} <span className={datas.has(d) ? "text-indigo-100" : "text-slate-400"}>{n}</span>
+          </button>
+        ))}
+        <span className="ml-auto flex items-center gap-1 text-xs text-slate-500">
+          {colunasVisiveis.length} de {colunas.length} obrigações
+          <button type="button" onClick={() => rolar(-480)} className="ml-2 rounded-md border border-slate-300 bg-white px-2 py-0.5 hover:bg-slate-50" aria-label="Rolar para a esquerda">
+            ◀
+          </button>
+          <button type="button" onClick={() => rolar(480)} className="rounded-md border border-slate-300 bg-white px-2 py-0.5 hover:bg-slate-50" aria-label="Rolar para a direita">
+            ▶
+          </button>
+        </span>
+      </div>
+
+      <p className="mb-2 text-xs text-slate-400">
+        Clique nas células para selecionar; no nome da obrigação ou da empresa para pegar tudo que está em aberto. Role a roda do mouse sobre os
+        nomes das obrigações para andar para os lados.
       </p>
 
-      <div className="max-h-[70vh] w-fit max-w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div
+        ref={caixa}
+        className="max-h-[calc(100vh-18rem)] min-h-80 w-fit max-w-full overflow-auto rounded-xl border border-slate-200 bg-white shadow-sm"
+      >
         <table className="border-separate border-spacing-0 text-sm">
-          <thead>
+          <thead
+            onWheel={(e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && caixa.current) caixa.current.scrollLeft += e.deltaY;
+            }}
+          >
             <tr>
-              <th className="sticky left-0 top-0 z-30 min-w-56 border-b border-r border-slate-200 bg-slate-50 px-3 py-2 text-left text-xs font-semibold text-slate-600">
-                Empresa ({visiveis.length})
+              <th className="sticky left-0 top-0 z-30 min-w-60 border-b border-r border-slate-200 bg-slate-50 px-3 py-2 text-left align-bottom text-xs font-semibold text-slate-600">
+                Empresa ({linhasVisiveis.length})
               </th>
-              {colunas.map((c) => (
-                <th key={c.id} className="sticky top-0 z-20 border-b border-slate-200 bg-slate-50 p-1 align-bottom">
-                  <button
-                    type="button"
-                    onClick={() => alternar(abertasDaColuna(c.id))}
-                    title={`${c.nome} — selecionar todas em aberto`}
-                    className="mx-auto flex h-36 w-8 items-end justify-center overflow-hidden rounded py-1 hover:bg-indigo-50"
+              {colunasVisiveis.map((c, i) => {
+                const novaData = i > 0 && !c.fixa && (colunasVisiveis[i - 1].fixa || colunasVisiveis[i - 1].venc !== c.venc);
+                return (
+                  <th
+                    key={c.id}
+                    className={`sticky top-0 z-20 border-b border-slate-200 p-0.5 align-bottom ${c.fixa ? "bg-indigo-50" : "bg-slate-50"} ${
+                      novaData ? "border-l-2 border-l-slate-300" : ""
+                    }`}
                   >
-                    <span className="block max-h-[8.5rem] overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold text-slate-600 [writing-mode:vertical-rl] rotate-180">
-                      {c.curto}
-                    </span>
-                  </button>
-                </th>
-              ))}
-              <th className="sticky top-0 z-20 border-b border-l border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-600">%</th>
+                    <button
+                      type="button"
+                      onClick={() => alternar(abertasDaColuna(c.id))}
+                      title={`${c.nome}${c.venc ? ` — vence ${ddmm(c.venc)}` : ""}\nClique para selecionar todas em aberto`}
+                      className="mx-auto flex w-8 flex-col items-center gap-1 rounded py-1 hover:bg-indigo-100/60"
+                    >
+                      <span className="flex h-32 items-end overflow-hidden">
+                        <span
+                          className={`block max-h-32 overflow-hidden text-ellipsis whitespace-nowrap text-[11px] font-semibold [writing-mode:vertical-rl] rotate-180 ${
+                            c.fixa ? "text-indigo-700" : "text-slate-600"
+                          }`}
+                        >
+                          {c.curto}
+                        </span>
+                      </span>
+                      <span className={`text-[9px] font-medium tabular-nums ${c.venc && c.venc < hoje ? "text-red-600" : "text-slate-400"}`}>
+                        {ddmm(c.venc)}
+                      </span>
+                    </button>
+                  </th>
+                );
+              })}
+              <th className="sticky top-0 z-20 border-b border-l border-slate-200 bg-slate-50 px-3 align-bottom text-xs font-semibold text-slate-600">%</th>
             </tr>
           </thead>
           <tbody>
-            {visiveis.map((l) => {
+            {linhasVisiveis.map((l) => {
               const pct = l.total ? Math.round((l.feitas / l.total) * 100) : 0;
               return (
                 <tr key={l.cliente_id} className="group">
@@ -131,7 +228,7 @@ export function MapaObrigacoes({ colunas, linhas, hoje }: { colunas: ColunaMapa[
                       <button
                         type="button"
                         onClick={() => alternar(abertasDaLinha(l))}
-                        className="min-w-0 flex-1 truncate text-left text-xs font-medium text-slate-700 hover:text-indigo-700"
+                        className="min-w-0 max-w-60 flex-1 truncate text-left text-xs font-medium text-slate-700 hover:text-indigo-700"
                         title={`${l.nome} — selecionar todas em aberto`}
                       >
                         {l.nome}
@@ -141,19 +238,21 @@ export function MapaObrigacoes({ colunas, linhas, hoje }: { colunas: ColunaMapa[
                       </Link>
                     </div>
                   </td>
-                  {colunas.map((c) => {
+                  {colunasVisiveis.map((c, i) => {
+                    const novaData = i > 0 && !c.fixa && (colunasVisiveis[i - 1].fixa || colunasVisiveis[i - 1].venc !== c.venc);
                     const cel = l.celulas[c.id];
-                    if (!cel) return <td key={c.id} className="border-b border-slate-100 p-0.5" />;
+                    const borda = `${novaData ? "border-l-2 border-l-slate-200" : ""} ${c.fixa ? "bg-indigo-50/40" : ""}`;
+                    if (!cel) return <td key={c.id} className={`border-b border-slate-100 p-0.5 ${borda}`} />;
                     const v = visual(cel, hoje);
                     const marcada = sel.has(cel.id);
                     return (
-                      <td key={c.id} className="border-b border-slate-100 p-0.5 text-center">
+                      <td key={c.id} className={`border-b border-slate-100 p-0.5 text-center ${borda}`}>
                         <button
                           type="button"
                           onClick={() => alternar([cel.id])}
                           onDoubleClick={() => router.push(`/tarefas/${cel.id}`)}
-                          title={`${c.nome}\n${v.rotulo}${cel.venc ? ` · vence ${cel.venc.split("-").reverse().join("/")}` : ""}${cel.pendencia ? `\nPendência: ${cel.pendencia}` : ""}\n(duplo clique abre a tarefa)`}
-                          className={`flex h-7 w-7 items-center justify-center rounded text-xs transition ${v.cls} ${
+                          title={`${c.nome}\n${v.rotulo}${cel.venc ? ` · vence ${ddmm(cel.venc)}` : ""}${cel.pendencia ? `\nPendência: ${cel.pendencia}` : ""}\n(duplo clique abre a tarefa)`}
+                          className={`mx-auto flex h-7 w-7 items-center justify-center rounded text-xs transition ${v.cls} ${
                             marcada ? "outline outline-2 outline-offset-1 outline-indigo-600" : "hover:brightness-95"
                           } ${cel.pendencia && !FEITA.has(cel.estado) ? "underline decoration-amber-500 decoration-2" : ""}`}
                         >
@@ -217,7 +316,9 @@ export function MapaObrigacoes({ colunas, linhas, hoje }: { colunas: ColunaMapa[
               msg && (
                 <>
                   <span className={`text-sm ${msg.ok ? "text-emerald-700" : "text-red-600"}`}>{msg.texto}</span>
-                  <button onClick={() => setMsg(null)} className="text-xs text-slate-400 hover:underline">fechar</button>
+                  <button onClick={() => setMsg(null)} className="text-xs text-slate-400 hover:underline">
+                    fechar
+                  </button>
                 </>
               )
             )}
