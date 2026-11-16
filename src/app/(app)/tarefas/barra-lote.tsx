@@ -3,16 +3,18 @@
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { concluirLote, dispensarLote, reabrirLote } from "../fechamento/actions";
-import { atribuirTarefas } from "./lote-actions";
+import { alterarVencimento, atribuirTarefas, excluirTarefas } from "./lote-actions";
 
 const SELETOR = 'input[type=checkbox][data-lote="tarefas"]';
 
 /** Barra flutuante que age sobre as caixas marcadas da lista de tarefas. */
-export function BarraLote({ usuarios }: { usuarios: { id: string; nome: string }[] }) {
+export function BarraLote({ usuarios, admin = false }: { usuarios: { id: string; nome: string }[]; admin?: boolean }) {
   const router = useRouter();
   const [ids, setIds] = useState<string[]>([]);
   const [pessoa, setPessoa] = useState("");
   const [justificativa, setJustificativa] = useState("Sem movimento");
+  const [venc, setVenc] = useState("");
+  const [dias, setDias] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null);
   const [pendente, iniciar] = useTransition();
 
@@ -34,6 +36,8 @@ export function BarraLote({ usuarios }: { usuarios: { id: string; nome: string }
       setMsg({ ok: r.ok, texto: r.mensagem });
       if (r.ok) {
         limpar();
+        setVenc("");
+        setDias("");
         router.refresh();
       }
     });
@@ -72,9 +76,38 @@ export function BarraLote({ usuarios }: { usuarios: { id: string; nome: string }
                 Atribuir
               </button>
             </span>
+            <span className="flex items-center gap-1" title="Defina uma data OU quantos dias mover (ex.: 5 ou -2)">
+              <input type="date" value={venc} onChange={(e) => setVenc(e.target.value)} className="rounded-lg border border-slate-300 px-2 py-1.5 text-sm" aria-label="Novo vencimento" />
+              <input
+                type="number"
+                value={dias}
+                onChange={(e) => setDias(e.target.value)}
+                placeholder="±dias"
+                className="w-20 rounded-lg border border-slate-300 px-2 py-1.5 text-sm"
+                aria-label="Mover dias"
+              />
+              <button
+                disabled={pendente || (!venc && !Number(dias))}
+                onClick={() => executar(() => alterarVencimento(ids, venc || null, venc ? null : Number(dias), "alteração em lote"))}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              >
+                Mudar vencimento
+              </button>
+            </span>
             <button disabled={pendente} onClick={() => executar(() => reabrirLote(ids))} className="text-sm text-slate-500 hover:underline">
               Reabrir
             </button>
+            {admin && (
+              <button
+                disabled={pendente}
+                onClick={() => {
+                  if (confirm(`Excluir ${ids.length} tarefa(s)? Não dá para desfazer.`)) executar(() => excluirTarefas(ids));
+                }}
+                className="text-sm text-red-600 hover:underline"
+              >
+                Excluir
+              </button>
+            )}
             <button onClick={limpar} className="text-sm text-slate-400 hover:underline">
               Limpar
             </button>

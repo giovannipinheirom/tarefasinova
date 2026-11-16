@@ -12,6 +12,7 @@ import { registrarHoras, removerApontamento } from "../horas-actions";
 import { alternarPublicacao } from "../../pedidos/actions";
 import { CartaoPedidos } from "@/components/cartao-pedidos";
 import { EnviarAnexos } from "./enviar-anexos";
+import { EditarTarefa } from "./editar-tarefa";
 
 function horas(min: number) {
   const h = Math.floor(min / 60);
@@ -275,6 +276,8 @@ export default async function TarefaPage({ params, searchParams }: PageProps<"/t
               </p>
             </div>
           </Cartao>
+
+          {eu.admin && <EditarTarefa t={t} />}
 
           <Cartao titulo="Responsável e pendência">
             <form action={salvarDetalhes.bind(null, id)} className="space-y-3">

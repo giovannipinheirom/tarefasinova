@@ -130,3 +130,87 @@ export async function desmarcarConferida(id: string, voltar: string) {
   revalidatePath("/obrigacoes/conferencia");
   redirect(`${voltar}#o-${id}`);
 }
+
+/** Atualiza as tarefas em aberto desta obrigação com a regra, nome e checklist atuais. */
+export async function aplicarNasTarefas(id: string, form: FormData) {
+  await exigirAdmin();
+  const caminho = `/obrigacoes/${id}`;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("aplicar_obrigacao_tarefas", {
+    p_obrigacao: id,
+    p_datas: marcado(form, "datas"),
+    p_nome: marcado(form, "nome"),
+    p_checklist: marcado(form, "checklist"),
+    p_manter_prorrogadas: marcado(form, "manter_prorrogadas"),
+  });
+  if (error) falha(caminho, mensagemErro(error));
+  const r = (Array.isArray(data) ? data[0] : data) as { tarefas: number; atividades: number } | null;
+  revalidatePath("/tarefas");
+  sucesso(caminho, `${r?.tarefas ?? 0} tarefa(s) em aberto atualizada(s)${r?.atividades ? `, ${r.atividades} item(ns) de checklist adicionados` : ""}.`);
+}
+
+/** Gera as tarefas desta obrigação numa competência (para todas as empresas vinculadas). */
+export async function gerarDaObrigacao(id: string, form: FormData) {
+  await exigirAdmin();
+  const caminho = `/obrigacoes/${id}`;
+  const comp = texto(form, "competencia");
+  if (!comp) falha(caminho, "Informe a competência.");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("gerar_tarefas_obrigacao", { p_obrigacao: id, p_competencia: `${comp.slice(0, 7)}-01`, p_clientes: null });
+  if (error) falha(caminho, mensagemErro(error));
+  revalidatePath("/tarefas");
+  sucesso(caminho, data ? `${data} tarefa(s) gerada(s).` : "Nenhuma tarefa nova (já existiam ou a obrigação não vale nessa competência).");
+}
+
+/** Vincula empresas à obrigação e, se pedido, já gera as tarefas da competência. */
+export async function vincularEmpresas(id: string, form: FormData) {
+  await exigirAdmin();
+  const caminho = `/obrigacoes/${id}`;
+  const clientes = lista(form, "clientes");
+  if (!clientes.length) falha(caminho, "Marque ao menos uma empresa.");
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("cliente_obrigacoes")
+    .upsert(clientes.map((c) => ({ cliente_id: c, obrigacao_id: id, ativa: true })), { onConflict: "cliente_id,obrigacao_id" });
+  if (error) falha(caminho, mensagemErro(error));
+  let geradas = 0;
+  const comp = texto(form, "competencia");
+  if (comp) {
+    const g = await supabase.rpc("gerar_tarefas_obrigacao", { p_obrigacao: id, p_competencia: `${comp.slice(0, 7)}-01`, p_clientes: clientes });
+    if (g.error) falha(caminho, mensagemErro(g.error));
+    geradas = g.data ?? 0;
+  }
+  revalidatePath(caminho);
+  revalidatePath("/tarefas");
+  sucesso(caminho, `${clientes.length} empresa(s) vinculada(s)${comp ? ` e ${geradas} tarefa(s) gerada(s)` : ""}.`);
+}
+
+export async function alternarVinculo(obrigacaoId: string, vinculoId: string, ativa: boolean) {
+  await exigirAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from("cliente_obrigacoes").update({ ativa }).eq("id", vinculoId);
+  if (error) falha(`/obrigacoes/${obrigacaoId}`, mensagemErro(error));
+  revalidatePath(`/obrigacoes/${obrigacaoId}`);
+}
+
+export async function removerVinculo(obrigacaoId: string, vinculoId: string) {
+  await exigirAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from("cliente_obrigacoes").delete().eq("id", vinculoId);
+  if (error) falha(`/obrigacoes/${obrigacaoId}`, mensagemErro(error));
+  revalidatePath(`/obrigacoes/${obrigacaoId}`);
+  sucesso(`/obrigacoes/${obrigacaoId}`, "Empresa desvinculada. As tarefas já geradas continuam; exclua-as em Tarefas se precisar.");
+}
+
+export async function moverAtividade(obrigacaoId: string, atividadeId: string, direcao: -1 | 1) {
+  await exigirAdmin();
+  const supabase = await createClient();
+  const { data: todas } = await supabase.from("obrigacao_atividades").select("id, ordem").eq("obrigacao_id", obrigacaoId).order("ordem");
+  const l = [...(todas ?? [])];
+  const i = l.findIndex((a) => a.id === atividadeId);
+  const j = i + direcao;
+  if (i < 0 || j < 0 || j >= l.length) return;
+  [l[i], l[j]] = [l[j], l[i]];
+  await Promise.all(l.map((a, k) => supabase.from("obrigacao_atividades").update({ ordem: k + 1 }).eq("id", a.id)));
+  revalidatePath(`/obrigacoes/${obrigacaoId}`);
+}

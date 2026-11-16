@@ -38,6 +38,7 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
   const resp = p(sp, "resp");
   const comp = p(sp, "comp");
   const cliente = p(sp, "cliente");
+  const obrigacao = p(sp, "obrigacao");
   const busca = p(sp, "q");
   const venc = /^\d{4}-\d{2}-\d{2}$/.test(p(sp, "venc")) ? p(sp, "venc") : "";
 
@@ -82,6 +83,7 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
   else if (resp) q = q.eq("responsavel_id", resp);
   if (comp) q = q.eq("competencia", `${comp}-01`);
   if (cliente) q = q.eq("cliente_id", cliente);
+  if (obrigacao) q = q.eq("obrigacao_id", obrigacao);
   if (venc) q = q.eq("data_vencimento", venc);
   if (busca) q = q.ilike("assunto", `%${busca.replace(/[%,()]/g, " ")}%`);
 
@@ -104,6 +106,18 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
         acoes={<LinkBotao href="/tarefas/nova" variante="secundario">Nova solicitação</LinkBotao>}
       />
       <Aviso erro={sp.erro ?? error?.message} ok={sp.ok} />
+      {obrigacao && (
+        <p className="mb-4 rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-800 ring-1 ring-indigo-200">
+          Mostrando só as tarefas de uma obrigação.{" "}
+          <Link href={`/obrigacoes/${obrigacao}`} className="font-medium underline">
+            Voltar à obrigação
+          </Link>{" "}
+          ·{" "}
+          <Link href="/tarefas" className="underline">
+            tirar filtro
+          </Link>
+        </p>
+      )}
 
       {eu.admin && (
         <div className="mb-4">
@@ -131,6 +145,7 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
         <Campo rotulo="Competência" name="comp" type="month" defaultValue={comp} />
         <Campo rotulo="Assunto" name="q" defaultValue={busca} placeholder="Buscar…" />
         {cliente && <input type="hidden" name="cliente" value={cliente} />}
+        {obrigacao && <input type="hidden" name="obrigacao" value={obrigacao} />}
         {venc && <input type="hidden" name="venc" value={venc} />}
         <Botao variante="secundario">Filtrar</Botao>
       </form>
@@ -171,7 +186,7 @@ export default async function TarefasPage({ searchParams }: PageProps<"/tarefas"
       ) : (
         <Vazio>Nenhuma tarefa com esses filtros.</Vazio>
       )}
-      <BarraLote usuarios={(usuarios ?? []).map((u) => ({ id: u.id, nome: u.nome }))} />
+      <BarraLote admin={eu.admin} usuarios={(usuarios ?? []).map((u) => ({ id: u.id, nome: u.nome }))} />
     </>
   );
 }

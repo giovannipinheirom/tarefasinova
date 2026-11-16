@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { exigirAdmin, exigirUsuario } from "@/lib/sessao";
 import { falha, mensagemErro, sucesso } from "@/lib/acao";
-import { numero, texto } from "@/lib/formato";
+import { marcado, numero, texto } from "@/lib/formato";
 
 export async function gerarTarefas(form: FormData) {
   await exigirAdmin();
@@ -144,4 +144,62 @@ export async function marcarAtividade(tarefaId: string, atividadeId: string, for
     .eq("id", atividadeId);
   if (error) falha(`/tarefas/${tarefaId}`, mensagemErro(error));
   revalidatePath(`/tarefas/${tarefaId}`);
+}
+
+const ROTULOS_EDICAO: Record<string, string> = {
+  assunto: "assunto",
+  descricao: "descrição",
+  departamento_id: "departamento",
+  competencia: "competência",
+  data_vencimento: "vencimento",
+  data_meta: "meta",
+  data_acao: "data em que aparece",
+  gera_multa: "gera multa",
+  exige_revisao: "exige revisão",
+};
+
+/** Edição completa da tarefa (administradores). */
+export async function editarTarefa(id: string, form: FormData) {
+  const eu = await exigirAdmin();
+  const caminho = `/tarefas/${id}`;
+  const assunto = texto(form, "assunto");
+  const departamento = texto(form, "departamento_id");
+  if (!assunto || !departamento) falha(caminho, "Informe assunto e departamento.");
+  const comp = texto(form, "competencia");
+  const novo = {
+    assunto,
+    descricao: texto(form, "descricao"),
+    departamento_id: departamento,
+    competencia: comp ? `${comp.slice(0, 7)}-01` : null,
+    data_vencimento: texto(form, "data_vencimento"),
+    data_meta: texto(form, "data_meta"),
+    data_acao: texto(form, "data_acao"),
+    gera_multa: marcado(form, "gera_multa"),
+    exige_revisao: marcado(form, "exige_revisao"),
+  };
+  const supabase = await createClient();
+  const { data: antes } = await supabase.from("tarefas").select(Object.keys(novo).join(", ")).eq("id", id).single();
+  const { error } = await supabase.from("tarefas").update(novo).eq("id", id);
+  if (error) falha(caminho, mensagemErro(error));
+  const a = (antes ?? {}) as unknown as Record<string, unknown>;
+  const mudou = Object.keys(novo).filter((k) => (a[k] ?? null) !== (novo[k as keyof typeof novo] ?? null));
+  if (mudou.length)
+    await supabase.from("tarefa_andamentos").insert({
+      tarefa_id: id,
+      tipo: "usuario",
+      texto: `Tarefa editada: ${mudou.map((k) => ROTULOS_EDICAO[k] ?? k).join(", ")}`,
+      usuario_id: eu.id,
+    });
+  revalidatePath("/tarefas");
+  sucesso(caminho, mudou.length ? "Tarefa atualizada." : "Nada mudou.");
+}
+
+export async function excluirTarefa(id: string, form: FormData) {
+  await exigirAdmin();
+  if (form.get("confirmar") !== "sim") falha(`/tarefas/${id}`, "Marque a confirmação para excluir.");
+  const supabase = await createClient();
+  const { error } = await supabase.from("tarefas").delete().eq("id", id);
+  if (error) falha(`/tarefas/${id}`, mensagemErro(error));
+  revalidatePath("/tarefas");
+  redirect(`/tarefas?ok=${encodeURIComponent("Tarefa excluída.")}`);
 }
