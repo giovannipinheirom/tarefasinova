@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 const ITENS = [
   { href: "/", rotulo: "Painel" },
+  { href: "/fechamento", rotulo: "Fechamento do mês" },
   { href: "/tarefas", rotulo: "Tarefas" },
   { href: "/calendario", rotulo: "Calendário" },
   { href: "/relatorios", rotulo: "Relatórios" },
