@@ -2,45 +2,11 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { exigirUsuario } from "@/lib/sessao";
 import { departamentoAtivo, idsDepartamento } from "@/lib/departamento";
-import { corDepartamento } from "@/lib/cores";
-import { hojeISO, somarDias, um } from "@/lib/formato";
-import { LinhaTarefa, type ItemDia } from "./linha-tarefa";
+import { hojeISO, somarDias } from "@/lib/formato";
+import { LinhaTarefa } from "./linha-tarefa";
+import { paraItem, SELECT_ITEM as SELECT, type LinhaItem as Linha } from "./itens";
 
 export const metadata = { title: "Meu dia" };
-
-type Linha = {
-  id: string;
-  assunto: string;
-  cliente_id: string | null;
-  data_vencimento: string | null;
-  data_meta: string | null;
-  pendencia: string | null;
-  estado: string;
-  gera_multa: boolean;
-  clientes: { apelido: string | null; razao_social: string } | { apelido: string | null; razao_social: string }[] | null;
-  departamentos: { nome: string } | { nome: string }[] | null;
-};
-
-const SELECT =
-  "id, assunto, cliente_id, data_vencimento, data_meta, pendencia, estado, gera_multa, clientes(apelido, razao_social), departamentos(nome)";
-
-function paraItem(t: Linha): ItemDia {
-  const c = um(t.clientes);
-  const d = um(t.departamentos)?.nome ?? "";
-  return {
-    id: t.id,
-    assunto: t.assunto,
-    empresa: c?.apelido || c?.razao_social || "Interno",
-    cliente_id: t.cliente_id,
-    venc: t.data_vencimento,
-    meta: t.data_meta,
-    pendencia: t.pendencia,
-    estado: t.estado,
-    depto: d,
-    corDepto: corDepartamento(d).ponto,
-    multa: t.gera_multa,
-  };
-}
 
 const SAUDACAO = (h: number) => (h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite");
 
