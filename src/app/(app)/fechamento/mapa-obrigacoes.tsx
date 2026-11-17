@@ -6,7 +6,18 @@ import { useRouter } from "next/navigation";
 import { criarBloco, dispensarLote, excluirBloco, moverParaBloco, reabrirLote, renomearBloco } from "./actions";
 
 export type Celula = { id: string; estado: string; venc: string | null; assunto: string; pendencia: string | null };
-export type LinhaMapa = { cliente_id: string; nome: string; celulas: Record<string, Celula>; feitas: number; total: number };
+export type LinhaMapa = { cliente_id: string; nome: string; regime: string | null; celulas: Record<string, Celula>; feitas: number; total: number };
+
+/** Grupos de regime do filtro do mapa (os demais regimes caem em "Outros"). */
+const GRUPOS_REGIME: [string, string][] = [
+  ["SIMPLES", "Simples"],
+  ["PRESUMIDO", "Presumido"],
+  ["REAL", "Real"],
+  ["MEI", "MEI"],
+  ["outros", "Outros"],
+  ["sem", "Sem regime"],
+];
+const grupoRegime = (r: string | null) => (!r ? "sem" : ["SIMPLES", "PRESUMIDO", "REAL", "MEI"].includes(r) ? r : "outros");
 /** venc = data de vencimento mais comum da obrigação; fixa = sempre nas primeiras colunas. */
 export type ColunaMapa = { id: string; nome: string; curto: string; venc: string | null; fixa: boolean };
 
@@ -66,6 +77,7 @@ export function MapaObrigacoes({
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [busca, setBusca] = useState("");
   const [soPendentes, setSoPendentes] = useState(false);
+  const [regimes, setRegimes] = useState<Set<string>>(new Set()); // vazio = todos
   const [soColunasAbertas, setSoColunasAbertas] = useState(false);
   const [blocos, setBlocos] = useState<BlocoMapa[]>(blocosIniciais);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
@@ -84,8 +96,14 @@ export function MapaObrigacoes({
   }, [colunas]);
 
   const linhasVisiveis = useMemo(
-    () => linhas.filter((l) => l.nome.toLowerCase().includes(busca.toLowerCase()) && (!soPendentes || l.feitas < l.total)),
-    [linhas, busca, soPendentes],
+    () =>
+      linhas.filter(
+        (l) =>
+          l.nome.toLowerCase().includes(busca.toLowerCase()) &&
+          (!soPendentes || l.feitas < l.total) &&
+          (!regimes.size || regimes.has(grupoRegime(l.regime))),
+      ),
+    [linhas, busca, soPendentes, regimes],
   );
 
   // obrigação -> bloco (só as que aparecem nesta competência)
@@ -289,6 +307,35 @@ export function MapaObrigacoes({
             </span>
           ))}
         </div>
+      </div>
+
+      {/* Filtro por regime tributário da empresa */}
+      <div className="mb-2 flex flex-wrap items-center gap-1.5">
+        <span className="mr-1 text-xs font-medium text-slate-500">Regime:</span>
+        <button type="button" onClick={() => setRegimes(new Set())} className={chip(regimes.size === 0)}>
+          Todos <span className={regimes.size === 0 ? "text-indigo-100" : "text-slate-400"}>{linhas.length}</span>
+        </button>
+        {GRUPOS_REGIME.map(([k, r]) => {
+          const n = linhas.filter((l) => grupoRegime(l.regime) === k).length;
+          if (!n) return null;
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() =>
+                setRegimes((s) => {
+                  const x = new Set(s);
+                  if (x.has(k)) x.delete(k);
+                  else x.add(k);
+                  return x;
+                })
+              }
+              className={chip(regimes.has(k))}
+            >
+              {r} <span className={regimes.has(k) ? "text-indigo-100" : "text-slate-400"}>{n}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Linha 2: filtro por data de vencimento */}

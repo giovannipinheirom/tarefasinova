@@ -9,7 +9,10 @@ export type TarefaFechamento = {
   data_vencimento: string | null;
   pendencia: string | null;
   responsavel_id: string | null;
-  clientes: { apelido: string | null; razao_social: string } | { apelido: string | null; razao_social: string }[] | null;
+  clientes:
+    | { apelido: string | null; razao_social: string; regime_tributario: string | null }
+    | { apelido: string | null; razao_social: string; regime_tributario: string | null }[]
+    | null;
   obrigacoes: { nome: string; sigla: string | null } | { nome: string; sigla: string | null }[] | null;
 };
 
@@ -19,7 +22,7 @@ export async function tarefasDaCompetencia(supabase: SupabaseClient, competencia
   for (let de = 0; de < 20000; de += 1000) {
     const { data, error } = await supabase
       .from("tarefas")
-      .select("id, cliente_id, obrigacao_id, assunto, estado, data_vencimento, pendencia, responsavel_id, clientes(apelido, razao_social), obrigacoes(nome, sigla)")
+      .select("id, cliente_id, obrigacao_id, assunto, estado, data_vencimento, pendencia, responsavel_id, clientes(apelido, razao_social, regime_tributario), obrigacoes(nome, sigla)")
       .eq("competencia", competencia)
       .eq("departamento_id", departamentoId)
       .order("id")

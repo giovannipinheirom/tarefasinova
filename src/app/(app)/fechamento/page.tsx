@@ -281,7 +281,7 @@ async function AbaMapa({
     c.n++;
     if (t.data_vencimento) c.vencs[t.data_vencimento] = (c.vencs[t.data_vencimento] ?? 0) + 1;
     colunasMap.set(col, c);
-    const l = linhasMap.get(t.cliente_id) ?? { cliente_id: t.cliente_id, nome: nomeCliente(t), celulas: {}, feitas: 0, total: 0 };
+    const l = linhasMap.get(t.cliente_id) ?? { cliente_id: t.cliente_id, nome: nomeCliente(t), regime: um(t.clientes)?.regime_tributario ?? null, celulas: {}, feitas: 0, total: 0 };
     // se houver duas tarefas da mesma obrigação (cotas), mostra a mais urgente em aberto
     const atual = l.celulas[col];
     if (!atual || (FEITA.has(atual.estado) && !FEITA.has(t.estado))) {
