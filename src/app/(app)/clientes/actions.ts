@@ -47,7 +47,7 @@ export async function criarCliente(form: FormData) {
   await salvarParticularidades(data.id, form);
   const regras = await aplicarRegras(data.id);
   revalidatePath("/clientes");
-  redirect(`/clientes/${data.id}?ok=${encodeURIComponent(`Cliente cadastrado.${regras}`)}`);
+  redirect(`/clientes/${data.id}/configurar?ok=${encodeURIComponent(`Cliente cadastrado.${regras} Agora responda as perguntas para ligar as obrigações.`)}`);
 }
 
 export async function salvarCliente(id: string, form: FormData) {
@@ -286,4 +286,78 @@ export async function editarEmLote(voltar: string, form: FormData) {
   if (!feitos.length) falha(voltar, "Escolha o que aplicar aos clientes marcados.");
   revalidatePath("/clientes");
   sucesso(voltar, `${ids.length} cliente(s) atualizados: ${feitos.join(", ")}.`);
+}
+
+/** Particularidades que a tela "Configurar empresa" controla (as demais ficam como estão). */
+const PARTICULARIDADES_CONFIG = [
+  "Prestador de serviço",
+  "Comércio",
+  "Indústria",
+  "Tem funcionários",
+  "Só pró-labore",
+  "Retenções na fonte",
+  "Empregador doméstico",
+  "Profissional liberal (PF)",
+];
+
+/** Salva as respostas da tela "Configurar empresa": regime, perfil e obrigações sem regra. */
+export async function configurarCliente(clienteId: string, form: FormData) {
+  await exigirAdmin();
+  const caminho = `/clientes/${clienteId}/configurar`;
+  const regime = texto(form, "regime");
+  if (!regime) falha(caminho, "Responda a pergunta 1: qual é o regime tributário.");
+  const supabase = await createClient();
+
+  const { error: e1 } = await supabase.from("clientes").update({ regime_tributario: regime }).eq("id", clienteId);
+  if (e1) falha(caminho, mensagemErro(e1));
+
+  // perfil: respostas 2, 3 e 4 viram particularidades
+  const pessoal = texto(form, "pessoal");
+  const escolhidas = new Set([
+    ...form.getAll("atividade").map(String),
+    ...form.getAll("extra").map(String),
+    ...(pessoal === "funcionarios" ? ["Tem funcionários"] : pessoal === "prolabore" ? ["Só pró-labore"] : []),
+  ]);
+  const { data: parts } = await supabase.from("particularidades").select("id, nome").in("nome", PARTICULARIDADES_CONFIG);
+  const controladas = (parts ?? []).map((p) => p.id);
+  if (controladas.length) {
+    const { error } = await supabase
+      .from("cliente_particularidades")
+      .delete()
+      .eq("cliente_id", clienteId)
+      .in("particularidade_id", controladas);
+    if (error) falha(caminho, mensagemErro(error));
+  }
+  const novas = (parts ?? []).filter((p) => escolhidas.has(p.nome)).map((p) => ({ cliente_id: clienteId, particularidade_id: p.id }));
+  if (novas.length) {
+    const { error } = await supabase.from("cliente_particularidades").insert(novas);
+    if (error) falha(caminho, mensagemErro(error));
+  }
+
+  // obrigações com regra: o banco liga e pausa conforme o perfil
+  const regras = await aplicarRegras(clienteId);
+
+  // obrigações sem regra: as perguntadas na resposta 5
+  const perguntadas = form.getAll("perguntada").map(String);
+  const sim = new Set(form.getAll("obrigacao").map(String));
+  const ligar = perguntadas.filter((o) => sim.has(o));
+  const desligar = perguntadas.filter((o) => !sim.has(o));
+  if (ligar.length) {
+    const { error } = await supabase
+      .from("cliente_obrigacoes")
+      .upsert(ligar.map((o) => ({ cliente_id: clienteId, obrigacao_id: o, ativa: true })), { onConflict: "cliente_id,obrigacao_id" });
+    if (error) falha(caminho, mensagemErro(error));
+  }
+  if (desligar.length) {
+    const { error } = await supabase
+      .from("cliente_obrigacoes")
+      .update({ ativa: false })
+      .eq("cliente_id", clienteId)
+      .in("obrigacao_id", desligar);
+    if (error) falha(caminho, mensagemErro(error));
+  }
+
+  revalidatePath("/clientes");
+  revalidatePath(`/clientes/${clienteId}`);
+  sucesso(`/clientes/${clienteId}`, `Configuração concluída.${regras} ${ligar.length} obrigação(ões) marcada(s) nas perguntas.`);
 }

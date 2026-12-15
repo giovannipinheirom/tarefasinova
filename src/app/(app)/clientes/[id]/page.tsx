@@ -27,6 +27,7 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
     { data: usuarios },
     { data: resps },
     { data: tarefas },
+    { count: obrigacoesAtivas },
   ] = await Promise.all([
     supabase.from("clientes").select("*").eq("id", id).maybeSingle(),
     supabase.from("particularidades").select("id, nome").order("nome"),
@@ -42,8 +43,14 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
       .eq("cliente_id", id)
       .order("data_vencimento", { ascending: false })
       .limit(10),
+    supabase
+      .from("cliente_obrigacoes")
+      .select("id", { count: "exact", head: true })
+      .eq("cliente_id", id)
+      .eq("ativa", true),
   ]);
   if (!cliente) notFound();
+  const naoConfigurada = !cliente.regime_tributario || !obrigacoesAtivas;
 
   const respPorDepto = new Map((resps ?? []).map((r) => [r.departamento_id, r.usuario_id]));
   const opUsuarios = (usuarios ?? []).map((u) => [u.id, u.nome] as [string, string]);
@@ -55,12 +62,27 @@ export default async function ClientePage({ params, searchParams }: PageProps<"/
         subtitulo={`${documento(cliente.tipo_inscricao, cliente.inscricao)}${cliente.apelido ? " · " + cliente.apelido : ""}`}
         acoes={
           <>
+            {eu.admin && (
+              <LinkBotao href={`/clientes/${id}/configurar`} variante={naoConfigurada ? "primario" : "secundario"}>
+                Configurar empresa
+              </LinkBotao>
+            )}
             <LinkBotao href={`/tarefas?cliente=${id}`} variante="secundario">Tarefas do cliente</LinkBotao>
             <LinkBotao href="/clientes" variante="secundario">Voltar</LinkBotao>
           </>
         }
       />
       <Aviso erro={sp.erro} ok={sp.ok} />
+      {eu.admin && naoConfigurada && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>
+            <strong>Configuração pendente.</strong>{" "}
+            {!cliente.regime_tributario ? "Esta empresa ainda não tem regime tributário" : "Esta empresa ainda não tem obrigações ativas"}
+            , então nenhuma tarefa será gerada para ela.
+          </span>
+          <LinkBotao href={`/clientes/${id}/configurar`}>Responder as perguntas</LinkBotao>
+        </div>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="space-y-6">
